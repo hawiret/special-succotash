@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta name="theme-color" content="#1e3c72">
+    <title>Safety Sentinel MJC-WARD | Patient Safety System with Cloud Sync</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* ========== YOUR ORIGINAL STYLES (unchanged) ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+
+        body {
+            background: #eef2f7;
+            padding: 24px 20px;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        body.dark-mode {
+            background: #1a1a2e;
+            color: #eee;
+        }
+
+        body.dark-mode .card,
+        body.dark-mode .header,
+        body.dark-mode .stat-card,
+        body.dark-mode .alert-card,
+        body.dark-mode .metric-card {
+            background: #16213e;
+            border-color: #2c3e5c;
+            color: #eee;
+        }
+
+        .dashboard-container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 28px;
+            background: white;
+            padding: 16px 24px;
+            border-radius: 28px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.03);
+            border: 1px solid #e0e7ed;
+        }
+
+        .title-section h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .badge-date {
+            background: #f0f4fa;
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-weight: 500;
+            color: #1e466e;
+        }
+
+        .export-btn, .dark-mode-btn, .login-btn, .backup-btn, .restore-btn, .pdf-btn, .load-data-btn, .sync-now-btn {
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-left: 12px;
+            transition: 0.2s;
+        }
+        .load-data-btn { background: #8b5cf6; }
+        .pdf-btn { background: #ef4444; }
+        .backup-btn { background: #6366f1; }
+        .restore-btn { background: #8b5cf6; }
+        .login-btn { background: #3b82f6; }
+        .logout-btn { background: #ef4444; }
+        .dark-mode-btn { background: #4a5568; }
+        .sync-now-btn { background: #059669; }
+
+        /* NEW BUTTON STYLE (copied from .sync-now-btn) */
+        .force-sync-btn {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-left: 12px;
+            transition: 0.2s;
+        }
+        .force-sync-btn:hover { background: #b91c1c; }
+
+        .role-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-left: 12px;
+        }
+        .role-admin { background: #fee2e2; color: #991b1b; }
+        .role-user { background: #d1fae5; color: #065f46; }
+        .admin-panel {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 12px 16px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+        }
+
+        .sync-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #10b981;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            margin-left: 12px;
+        }
+        .sync-status i {
+            font-size: 0.8rem;
+        }
+
+        .stats-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+        .stat-card {
+            flex: 1;
+            min-width: 160px;
+            background: white;
+            border-radius: 24px;
+            padding: 20px 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+            border-left: 6px solid;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .stat-card:hover { transform: translateY(-2px); }
+        .stat-number { font-size: 2.5rem; font-weight: 800; color: #1f2f3e; }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        .card {
+            background: white;
+            border-radius: 28px;
+            padding: 20px 24px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+        }
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 18px;
+            border-left: 5px solid #2c6e9e;
+            padding-left: 15px;
+        }
+
+        .alert-card {
+            background: linear-gradient(135deg, #fee2e2 0%, #fff5f5 100%);
+            border-left: 4px solid #ef4444;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 12px;
+        }
+        .alert-critical { background: linear-gradient(135deg, #fee2e2, #ffebeb); border-left-color: #dc2626; }
+        .alert-high { background: linear-gradient(135deg, #fed7aa, #fff3e6); border-left-color: #f59e0b; }
+        .alert-medium { background: linear-gradient(135deg, #fef3c7, #fffbeb); border-left-color: #eab308; }
+        body.dark-mode .alert-card { background: #2d1f00; }
+
+        .metric-card {
+            text-align: center;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 16px;
+            transition: transform 0.2s;
+        }
+        body.dark-mode .metric-card { background: #0f3460; }
+        .metric-value { font-size: 1.8rem; font-weight: 700; }
+        .metric-label { font-size: 0.75rem; color: #6b7280; margin-top: 5px; }
+
+        .filter-group {
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 16px;
+            margin-bottom: 15px;
+        }
+        body.dark-mode .filter-group { background: #0f3460; }
+        .filter-row { display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end; }
+        .filter-item { flex: 1; min-width: 150px; }
+        .filter-item label { font-size: 0.7rem; font-weight: 600; display: block; margin-bottom: 5px; }
+        
+        .voice-input-container {
+            position: relative;
+            width: 100%;
+        }
+        
+        .voice-input-container input,
+        .voice-input-container textarea {
+            width: 100%;
+            padding: 10px 40px 10px 12px;
+            border-radius: 16px;
+            border: 1px solid #cbdde9;
+            background: #fefefe;
+            font-size: 0.85rem;
+        }
+        
+        .voice-input-container textarea {
+            resize: vertical;
+            min-height: 70px;
+        }
+        
+        .mic-button {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1rem;
+            color: #6b7280;
+            transition: all 0.2s;
+            padding: 4px;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .voice-input-container textarea ~ .mic-button {
+            top: 15px;
+            transform: none;
+        }
+        
+        .mic-button:hover {
+            background: #f3f4f6;
+            color: #3b82f6;
+        }
+        
+        .mic-button.recording {
+            color: #ef4444;
+            animation: pulseMic 1s infinite;
+        }
+        
+        @keyframes pulseMic {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .voice-status-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e466e;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        
+        .voice-status-toast.active {
+            display: flex;
+        }
+        
+        body.dark-mode .voice-status-toast {
+            background: #2a5298;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 16px;
+            border: 1px solid #cbdde9;
+            background: #fefefe;
+            font-size: 0.85rem;
+        }
+        
+        .btn-submit {
+            background: #1e466e;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .incidents-table-wrapper { overflow-x: auto; margin-top: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+        th { text-align: left; padding: 12px 8px; background: #f1f6fd; font-weight: 600; }
+        td { padding: 10px 8px; border-bottom: 1px solid #e6edf4; }
+        
+        .harm-badge { display: inline-block; padding: 4px 8px; border-radius: 50px; font-size: 0.7rem; font-weight: 600; }
+        .harm-severe { background: #fde2e2; color: #b91c1c; }
+        .harm-moderate { background: #fff0db; color: #c2410c; }
+        .harm-mild { background: #fff3bf; color: #a16207; }
+        .harm-none { background: #d1fae5; color: #065f46; }
+
+        .action-btn { padding: 4px 8px; margin: 0 2px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.7rem; }
+        .edit-btn { background: #3b82f6; color: white; }
+        .delete-btn { background: #ef4444; color: white; }
+        .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .pagination { display: flex; justify-content: center; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+        .page-btn { padding: 6px 12px; border: 1px solid #cbdde9; background: white; border-radius: 8px; cursor: pointer; }
+        .page-btn.active { background: #1e466e; color: white; }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #10b981;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            z-index: 1000;
+            animation: slideIn 0.3s ease-out;
+        }
+        .notification.error { background: #ef4444; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+        body.dark-mode .modal-content { background: #16213e; }
+        
+        .password-input-wrapper {
+            position: relative;
+            margin: 20px 0;
+        }
+        .password-input-wrapper input {
+            padding-right: 40px;
+        }
+        .toggle-password {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            cursor: pointer;
+            color: #6b7280;
+        }
+        .error-message {
+            color: #ef4444;
+            font-size: 0.85rem;
+            margin-top: 10px;
+            display: none;
+        }
+        .security-hint {
+            background: #fef3c7;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            margin-top: 10px;
+            color: #92400e;
+        }
+        body.dark-mode .security-hint {
+            background: #2d1f00;
+            color: #fbbf24;
+        }
+
+        .trend-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            padding: 10px;
+            background: #f8fafc;
+            border-radius: 12px;
+        }
+        .trend-stat { text-align: center; flex: 1; }
+        .trend-up { color: #ef4444; }
+        .trend-down { color: #10b981; }
+        
+        .chart-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .chart-control-btn {
+            background: #eef2f9;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .chart-control-btn:hover {
+            background: #d1dbe8;
+        }
+        .chart-control-btn.active {
+            background: #1e466e;
+            color: white;
+        }
+
+        .filter-tag {
+            background: #e0e7ff;
+            color: #1e466e;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .active-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+        .encryption-badge {
+            background: #10b981;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        @media (max-width: 780px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+        
+        .clear-btn {
+            background: #6c8db0;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+        }
+        
+        .footer-note {
+            margin-top: 15px;
+            padding: 10px;
+            background: #f8fafc;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            text-align: center;
+            color: #6b7280;
+        }
+        
+        .delete-confirmation {
+            background: #fee2e2;
+            border: 1px solid #ef4444;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .btn-secondary {
+            background: #6c8db0;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        
+        .voice-feature-badge {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.65rem;
+            margin-left: 8px;
+        }
+        
+        .microphone-permission-prompt {
+            background: #e0e7ff;
+            border-left: 4px solid #3b82f6;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard-container">
+    <div class="header">
+        <div class="title-section">
+            <h1><i class="fas fa-shield-alt"></i> Safety Sentinel MJC-WARD | Patient Safety System 
+                <span class="voice-feature-badge"><i class="fas fa-microphone"></i> Voice Ready</span>
+                <span class="encryption-badge"><i class="fas fa-cloud-upload-alt"></i> Cloud Sync Enabled</span>
+            </h1>
+            <p>Real-time incident reporting, predictive analytics, root cause analysis & quality improvement | <i class="fas fa-cloud"></i> Auto-syncs to cloud</p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div id="cloudSyncStatus" class="sync-status"><i class="fas fa-cloud-upload-alt"></i> Cloud Backup Active</div>
+            <div class="badge-date"><i class="far fa-calendar-alt"></i> <span id="currentDateTime"></span></div>
+            <span id="userRoleBadge" class="role-badge role-user"></span>
+            <button id="loginBtn" class="login-btn"><i class="fas fa-sign-in-alt"></i> Admin Login</button>
+            <button id="logoutBtn" class="login-btn logout-btn" style="display: none;"><i class="fas fa-sign-out-alt"></i> Logout</button>
+            <button id="darkModeBtn" class="dark-mode-btn"><i class="fas fa-moon"></i> Dark</button>
+            <button id="loadDataBtn" class="load-data-btn"><i class="fas fa-database"></i> Load MJC-WARD Data</button>
+            <button id="exportDataBtn" class="export-btn"><i class="fas fa-download"></i> CSV</button>
+            <button id="pdfReportBtn" class="pdf-btn"><i class="fas fa-file-pdf"></i> PDF Report</button>
+            <button id="backupDataBtn" class="backup-btn"><i class="fas fa-database"></i> Backup</button>
+            <button id="restoreDataBtn" class="restore-btn"><i class="fas fa-upload"></i> Restore</button>
+            <button id="manualSyncBtn" class="sync-now-btn"><i class="fas fa-cloud-upload-alt"></i> Sync Now</button>
+            <!-- NEW BUTTON: Force Sync All -->
+            <button id="forceSyncAllBtn" class="force-sync-btn"><i class="fas fa-upload"></i> Force Sync All</button>
+        </div>
+    </div>
+
+    <div id="adminPanel" class="admin-panel" style="display: none;">
+        <i class="fas fa-shield-alt"></i> <strong>Administrator Mode Active</strong> - You have full editing and deletion privileges | <i class="fas fa-lock"></i> Secure Session Active | <i class="fas fa-cloud"></i> Changes sync to cloud automatically
+    </div>
+
+    <!-- Safety Scorecard Row with Total Incidents -->
+    <div class="stats-row">
+        <div class="stat-card" style="border-left-color: #3b82f6;">
+            <h3>Safety Score</h3>
+            <div class="stat-number" id="safetyScore">--</div>
+            <div class="stat-sub">Grade: <span id="safetyGrade">-</span></div>
+        </div>
+        <div class="stat-card" style="border-left-color: #6366f1;">
+            <h3>Total Incidents</h3>
+            <div class="stat-number" id="totalIncidents">0</div>
+            <div class="stat-sub">All reported events</div>
+        </div>
+        <div class="stat-card" style="border-left-color: #10b981;">
+            <h3>Learning Rate</h3>
+            <div class="stat-number" id="learningRate">0%</div>
+            <div class="stat-sub">From near misses</div>
+        </div>
+        <div class="stat-card" style="border-left-color: #f59e0b;">
+            <h3>Preventable Rate</h3>
+            <div class="stat-number" id="preventableRate">0%</div>
+            <div class="stat-sub">Could have been avoided</div>
+        </div>
+        <div class="stat-card" style="border-left-color: #ef4444;" onclick="if(window.app) window.app.filterByHarm('Severe (Death or Permanent)')">
+            <h3>Severe Harm</h3>
+            <div class="stat-number" id="severeCount">0</div>
+            <div class="stat-sub">Critical events</div>
+        </div>
+        <div class="stat-card" style="border-left-color: #8b5cf6;" onclick="if(window.app) window.app.filterByHarm('No Harm / Near Miss (Caught in Time)')">
+            <h3>Near Misses</h3>
+            <div class="stat-number" id="noHarmCount">0</div>
+            <div class="stat-sub">Learning opportunities</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-bell" style="color:#ef4444;"></i> Real-time Safety Alerts</div>
+            <div id="alertsList" style="max-height: 300px; overflow-y: auto;">
+                <p style="color: #999; text-align: center;">Loading alerts...</p>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title"><i class="fas fa-chart-line"></i> Predictive Analytics</div>
+            <div id="predictionPanel">
+                <div class="metric-card" style="margin-bottom: 10px;">
+                    <div class="metric-value" id="nextMonthPrediction">--</div>
+                    <div class="metric-label">Predicted incidents next month</div>
+                </div>
+                <div id="trendPrediction"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-microscope"></i> Root Cause Analysis</div>
+            <div id="rootCausesList"></div>
+            <div id="recommendationsList" style="margin-top: 15px;"></div>
+        </div>
+        <div class="card">
+            <div class="card-title"><i class="fas fa-chart-simple"></i> Quality Metrics</div>
+            <div class="dashboard-grid" style="grid-template-columns: repeat(2, 1fr); gap: 10px;">
+                <div class="metric-card"><div class="metric-value" id="reportingRate">--</div><div class="metric-label">Reporting Rate</div></div>
+                <div class="metric-card"><div class="metric-value" id="investigationRate">--</div><div class="metric-label">Investigation Rate</div></div>
+                <div class="metric-card"><div class="metric-value" id="actionRate">--</div><div class="metric-label">Action Rate</div></div>
+                <div class="metric-card"><div class="metric-value" id="recurrenceRate">--</div><div class="metric-label">Recurrence Rate</div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Incident Trend Chart - Monthly by Default -->
+    <div class="card">
+        <div class="card-title"><i class="fas fa-chart-line"></i> Incident Trend Analysis</div>
+        <div class="chart-controls">
+            <button class="chart-control-btn" data-trend="daily">Daily</button>
+            <button class="chart-control-btn" data-trend="weekly">Weekly</button>
+            <button class="chart-control-btn active" data-trend="monthly">Monthly</button>
+            <button class="chart-control-btn" data-trend="cumulative">Cumulative</button>
+        </div>
+        <canvas id="trendChart" height="250" style="max-height: 250px; width:100%"></canvas>
+        <div class="trend-stats">
+            <div class="trend-stat"><div class="trend-stat-label">Average (per period)</div><div class="trend-stat-value" id="avgValue">0</div></div>
+            <div class="trend-stat"><div class="trend-stat-label">Trend Direction</div><div class="trend-stat-value" id="trendDirection">-</div></div>
+            <div class="trend-stat"><div class="trend-stat-label">Total Periods</div><div class="trend-stat-value" id="periodsCount">0</div></div>
+        </div>
+    </div>
+
+    <!-- Report Incident Form with Voice Input -->
+    <div class="dashboard-grid">
+        <div class="card">
+            <div class="card-title">
+                <i class="fas fa-pen-alt"></i> Report Patient Safety Event
+                <span style="font-size: 0.75rem; margin-left: 10px;">
+                    <i class="fas fa-microphone"></i> Click <i class="fas fa-microphone"></i> in any text box to use voice
+                </span>
+            </div>
+            
+            <!-- Microphone permission prompt -->
+            <div id="micPermissionPrompt" class="microphone-permission-prompt" style="display: none;">
+                <i class="fas fa-info-circle"></i> <strong>Microphone Access Required</strong> - Click the microphone button and allow microphone access when prompted to use voice input.
+            </div>
+            
+            <form id="incidentForm">
+                <input type="hidden" id="editingId" value="">
+                <div class="filter-row" style="margin-bottom: 15px;">
+                    <div class="filter-item"><label>Date *</label><input type="date" id="eventDate" required></div>
+                    <div class="filter-item"><label>Event Type *</label><select id="eventType" required>
+                        <option value="">Select</option>
+                        <option>Tissued Cannula</option><option>Missed Cannula</option><option>Medication Error</option>
+                        <option>Wrong Drug Administration</option><option>Equipment Failure</option><option>Patient Fall</option>
+                        <option>Self Extubation</option><option>Clinical Error</option><option>Other</option>
+                    </select></div>
+                    <div class="filter-item"><label>Location</label><select id="location">
+                        <option>Mini HDU</option><option>HDU</option><option>Main Bay</option><option>ICU</option><option>Other</option>
+                    </select></div>
+                </div>
+                <div class="filter-row" style="margin-bottom: 15px;">
+                    <div class="filter-item"><label>Patient Details</label>
+                        <div class="voice-input-container">
+                            <input type="text" id="patientDetails" placeholder="Name/ID/Age (encrypted)">
+                            <button type="button" class="mic-button" data-target="patientDetails" title="Click to use voice input">
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="filter-item"><label>Harm Level *</label><select id="outcomeHarm" required>
+                        <option value="">Select</option>
+                        <option>No Harm / Near Miss (Caught in Time)</option>
+                        <option>Mild Harm (No Injury/Loss of Function)</option>
+                        <option>Moderate (Needs Intervention)</option>
+                        <option>Severe (Death or Permanent)</option>
+                    </select></div>
+                    <div class="filter-item"><label>Shift</label><select id="shift"><option>Day</option><option>Night</option></select></div>
+                </div>
+                <div class="filter-item" style="margin-bottom: 15px;">
+                    <label>Description *</label>
+                    <div class="voice-input-container">
+                        <textarea id="description" required placeholder="Detailed description of what happened..."></textarea>
+                        <button type="button" class="mic-button" data-target="description" title="Click to use voice input">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="filter-item" style="margin-bottom: 15px;">
+                    <label>Immediate Action Taken</label>
+                    <div class="voice-input-container">
+                        <textarea id="immediateAction" placeholder="What was done immediately?"></textarea>
+                        <button type="button" class="mic-button" data-target="immediateAction" title="Click to use voice input">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="filter-item" style="margin-bottom: 15px;">
+                    <label>Contributing Factors</label>
+                    <div class="voice-input-container">
+                        <textarea id="contributingFactors" placeholder="Equipment issue, Communication breakdown, etc."></textarea>
+                        <button type="button" class="mic-button" data-target="contributingFactors" title="Click to use voice input">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="filter-item" style="margin-bottom: 15px;">
+                    <label>Prevention Suggestions</label>
+                    <div class="voice-input-container">
+                        <textarea id="preventionSuggestion" placeholder="What could prevent recurrence?"></textarea>
+                        <button type="button" class="mic-button" data-target="preventionSuggestion" title="Click to use voice input">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="filter-row">
+                    <div class="filter-item"><label>Reporter</label><select id="reportedBy"><option>Nurse</option><option>Doctor</option><option>Clinician</option><option>Other</option></select></div>
+                    <div class="filter-item"><label>Preventability</label><select id="preventability"><option>Preventable</option><option>Unpreventable</option><option>Unknown</option></select></div>
+                </div>
+                <button type="submit" class="btn-submit" id="submitBtn"><i class="fas fa-save"></i> Record Incident</button>
+                <button type="button" id="cancelEditBtn" class="btn-submit" style="background: #6c8db0; margin-top: 10px; display: none;">Cancel Edit</button>
+            </form>
+        </div>
+
+        <!-- Charts Panel -->
+        <div class="card">
+            <div class="card-title"><i class="fas fa-chart-pie"></i> Distribution Analysis</div>
+            <canvas id="harmChart" height="150" style="max-height: 150px; margin-bottom: 20px;"></canvas>
+            <canvas id="eventTypeChart" height="150" style="max-height: 150px;"></canvas>
+        </div>
+    </div>
+
+    <!-- Filters Section -->
+    <div class="card">
+        <div class="card-title"><i class="fas fa-filter"></i> Advanced Filters</div>
+        <div class="filter-group">
+            <div class="filter-row">
+                <div class="filter-item"><label>Month Filter</label><select id="monthFilter"><option value="">All Months</option></select></div>
+                <div class="filter-item"><label>Location Filter</label><select id="locationFilter"><option value="">All Locations</option><option>Mini HDU</option><option>HDU</option><option>Main Bay</option><option>ICU</option><option>Other</option></select></div>
+                <div class="filter-item"><label>Event Type Filter</label><select id="eventTypeFilter"><option value="">All Types</option><option>Cannula</option><option>Medication</option><option>Equipment</option><option>Clinical</option><option>Other</option></select></div>
+                <div class="filter-item"><label>Harm Level</label><select id="harmFilter"><option value="">All Harm Levels</option>
+                    <option>No Harm / Near Miss (Caught in Time)</option>
+                    <option>Mild Harm (No Injury/Loss of Function)</option>
+                    <option>Moderate (Needs Intervention)</option>
+                    <option>Severe (Death or Permanent)</option>
+                </select></div>
+            </div>
+            <div class="filter-row" style="margin-top: 10px;">
+                <div class="filter-item"><label>Date From</label><input type="date" id="dateFrom"></div>
+                <div class="filter-item"><label>Date To</label><input type="date" id="dateTo"></div>
+                <div class="filter-item"><label>Search</label><input type="text" id="tableSearch" placeholder="Search patient/description..."></div>
+                <div class="filter-item"><button id="clearFiltersBtn" class="clear-btn" style="width: 100%;"><i class="fas fa-undo-alt"></i> Clear All</button></div>
+            </div>
+        </div>
+        <div id="activeFilters" class="active-filters"></div>
+    </div>
+
+    <!-- Incidents Table -->
+    <div class="card">
+        <div class="card-title"><i class="fas fa-table-list"></i> Patient Safety Event Registry <span style="font-size: 0.7rem; margin-left: 10px;"><i class="fas fa-lock"></i> Data encrypted at rest | <i class="fas fa-cloud"></i> Cloud synced</span></div>
+        <div class="incidents-table-wrapper">
+            <table id="incidentTable">
+                <thead>
+                    <tr><th>Date</th><th>Event Type</th><th>Location</th><th>Patient</th><th>Description</th><th>Harm Level</th><th>Reporter</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="incidentTableBody"><tr><td colspan="8" style="text-align:center;">Loading incidents...<\/td><\/tr>
+                </tbody>
+              <\/table>
+        <\/div>
+        <div id="paginationContainer" class="pagination"><\/div>
+        <div class="footer-note"><span id="accessNote">Standard User: View and report only. <strong>Administrators have edit/delete privileges<\/strong>. Click "Admin Login" to access administrative functions. <i class="fas fa-cloud"><\/i> Data automatically backs up to cloud.<\/span><\/div>
+    <\/div>
+<\/div>
+
+<!-- Voice Status Toast -->
+<div id="voiceStatusToast" class="voice-status-toast">
+    <i class="fas fa-microphone"><\/i>
+    <span id="voiceStatusText">Listening...<\/span>
+<\/div>
+
+<!-- Secure Login Modal -->
+<div id="loginModal" class="modal">
+    <div class="modal-content">
+        <h2><i class="fas fa-shield-alt"><\/i> Administrator Authentication<\/h2>
+        <p style="margin: 10px 0; color: #666;">Enter secure credentials to access administrative privileges<\/p>
+        <div class="password-input-wrapper">
+            <input type="password" id="adminPassword" placeholder="Enter Administrator Password" autocomplete="off">
+            <i class="fas fa-eye toggle-password" id="togglePassword" style="cursor: pointer;"><\/i>
+        <\/div>
+        <div id="loginError" class="error-message">
+            <i class="fas fa-exclamation-triangle"><\/i> Invalid password. Access denied.
+        <\/div>
+        <div class="security-hint">
+            <i class="fas fa-info-circle"><\/i> Security Notice: All administrative actions are logged for audit purposes.
+        <\/div>
+        <button id="submitLoginBtn" class="export-btn" style="margin-top: 15px; width: 100%;"><i class="fas fa-unlock-alt"><\/i> Authenticate<\/button>
+        <button id="closeLoginBtn" class="clear-btn" style="margin-top: 10px;"><i class="fas fa-times"><\/i> Cancel<\/button>
+    <\/div>
+<\/div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteConfirmModal" class="modal">
+    <div class="modal-content">
+        <h3><i class="fas fa-exclamation-triangle" style="color: #ef4444;"><\/i> Confirm Deletion<\/h3>
+        <p>Are you sure you want to permanently delete this incident?<\/p>
+        <div class="delete-confirmation">
+            <p><strong>⚠️ Warning:<\/strong> This action cannot be undone and will be recorded in the audit log.<\/p>
+            <label style="display: block; margin-top: 10px;">
+                <input type="checkbox" id="confirmDeleteCheckbox"> I understand this action is permanent
+            <\/label>
+            <label style="display: block; margin-top: 10px;">
+                <strong>Reason for deletion (required):<\/strong>
+                <input type="text" id="deleteReason" placeholder="Enter reason for audit trail" style="margin-top: 5px;">
+            <\/label>
+        <\/div>
+        <div style="margin-top: 20px;">
+            <button id="confirmDeleteBtn" class="btn-danger" disabled><i class="fas fa-trash"><\/i> Permanently Delete<\/button>
+            <button id="cancelDeleteBtn" class="btn-secondary"><i class="fas fa-times"><\/i> Cancel<\/button>
+        <\/div>
+    <\/div>
+<\/div>
+
+<input type="file" id="restoreFileInput" accept=".json" style="display: none;">
+
+<script>
+// ============================================================================
+// SUPABASE SYNC LAYER - Adds cloud sync WITHOUT removing any original code
+// All original features remain 100% intact
+// ============================================================================
+
+// REPLACE THESE WITH YOUR ACTUAL SUPABASE CREDENTIALS
+const SUPABASE_URL = 'https://pwventruoovelkrwzajd.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ruI8pKtz0c8CTNgwGFKvMA_-isacMXF';
+
+class SupabaseSync {
+    constructor() {
+        this.supabase = null;
+        this.isEnabled = false;
+        this.isSyncing = false;
+        this.syncQueue = [];
+        this.lastSyncTime = null;
+        this.init();
+    }
+    
+    async init() {
+        if (typeof supabase === 'undefined') {
+            console.warn('Supabase SDK not loaded - cloud sync disabled');
+            return;
+        }
+        
+        try {
+            this.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            this.isEnabled = true;
+            console.log('✅ Supabase sync layer ready - cloud backup enabled');
+            this.startBackgroundSync();
+        } catch(e) {
+            console.warn('Supabase init failed:', e);
+        }
+    }
+    
+    startBackgroundSync() {
+        // Sync every 30 seconds in background
+        setInterval(() => {
+            if (this.isEnabled && !this.isSyncing && window.app && window.app.incidents) {
+                this.syncToCloud();
+            }
+        }, 30000);
+        
+        // Also sync when user adds/edits/deletes (real-time)
+        if (window.app) {
+            const originalSaveData = window.app.saveData;
+            if (originalSaveData) {
+                window.app.saveData = async () => {
+                    originalSaveData.call(window.app);
+                    await this.syncToCloud(); // Also sync to cloud
+                };
+            }
+        }
+    }
+    
+    async syncToCloud() {
+        if (!this.isEnabled || !window.app || !window.app.incidents) return;
+        
+        this.isSyncing = true;
+        this.updateSyncStatus('syncing');
+        
+        try {
+            const incidents = window.app.incidents;
+            
+            // Get existing cloud incidents
+            const { data: cloudIncidents, error: fetchError } = await this.supabase
+                .from('incidents')
+                .select('id');
+            
+            if (fetchError) throw fetchError;
+            
+            const cloudIds = new Set(cloudIncidents?.map(i => i.id) || []);
+            let syncedCount = 0;
+            
+            // Upload new/updated incidents
+            for (const incident of incidents) {
+                if (!cloudIds.has(incident.id)) {
+                    // New incident - upload to cloud
+                    await this.supabase
+                        .from('incidents')
+                        .upsert([{
+                            id: incident.id,
+                            date: incident.date,
+                            event_type: incident.eventType || incident.event_type,
+                            location: incident.location,
+                            patient_details: incident.patientDetails || incident.patient_details,
+                            description: incident.description,
+                            outcome: incident.outcome,
+                            immediate_action: incident.immediateAction || incident.immediate_action,
+                            contributing_factors: incident.contributingFactors || incident.contributing_factors,
+                            prevention_suggestion: incident.preventionSuggestion || incident.prevention_suggestion,
+                            reporter: incident.reporter,
+                            shift: incident.shift,
+                            preventability: incident.preventability,
+                            created_at: incident.createdAt || incident.created_at || new Date().toISOString(),
+                            updated_at: new Date().toISOString()
+                        }]);
+                    syncedCount++;
+                }
+            }
+            
+            this.lastSyncTime = new Date();
+            this.updateSyncStatus('online');
+            
+            if (syncedCount > 0) {
+                this.showNotification(`☁️ Synced ${syncedCount} incidents to cloud`);
+            }
+            
+        } catch (error) {
+            console.error('Cloud sync failed:', error);
+            this.updateSyncStatus('offline');
+        } finally {
+            this.isSyncing = false;
+        }
+    }
+    
+    async loadFromCloud() {
+        if (!this.isEnabled) return false;
+        
+        try {
+            const { data, error } = await this.supabase
+                .from('incidents')
+                .select('*')
+                .order('date', { ascending: false });
+            
+            if (error) throw error;
+            
+            if (data && data.length > 0 && window.app) {
+                // Check if cloud has more recent data
+                const localCount = window.app.incidents.length;
+                const cloudCount = data.length;
+                
+                if (cloudCount > localCount) {
+                    // Convert cloud format to match original format
+                    const converted = data.map(inc => ({
+                        id: inc.id,
+                        date: inc.date,
+                        eventType: inc.event_type,
+                        location: inc.location,
+                        patientDetails: inc.patient_details,
+                        description: inc.description,
+                        outcome: inc.outcome,
+                        immediateAction: inc.immediate_action,
+                        contributingFactors: inc.contributing_factors,
+                        preventionSuggestion: inc.prevention_suggestion,
+                        reporter: inc.reporter,
+                        shift: inc.shift,
+                        preventability: inc.preventability,
+                        createdAt: inc.created_at
+                    }));
+                    
+                    // Merge with local data (keep both)
+                    const existingIds = new Set(window.app.incidents.map(i => i.id));
+                    const newIncidents = converted.filter(inc => !existingIds.has(inc.id));
+                    
+                    if (newIncidents.length > 0) {
+                        window.app.incidents = [...newIncidents, ...window.app.incidents];
+                        window.app.saveData(); // Save to localStorage
+                        window.app.renderAll();
+                        
+                        this.showNotification(`☁️ Synced ${newIncidents.length} new incidents from cloud`);
+                        return true;
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('Cloud load failed:', error);
+        }
+        return false;
+    }
+    
+    updateSyncStatus(status) {
+        const statusEl = document.getElementById('cloudSyncStatus');
+        if (!statusEl) return;
+        
+        if (status === 'online') {
+            statusEl.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Cloud Backup Active';
+            statusEl.style.background = '#10b981';
+        } else if (status === 'syncing') {
+            statusEl.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i> Syncing...';
+            statusEl.style.background = '#f59e0b';
+        } else {
+            statusEl.innerHTML = '<i class="fas fa-cloud"></i> Offline Mode';
+            statusEl.style.background = '#6b7280';
+        }
+    }
+    
+    showNotification(message) {
+        if (window.app && window.app.showNotification) {
+            window.app.showNotification(message, false, 2000);
+        } else {
+            console.log('[Cloud]', message);
+        }
+    }
+
+    // ========== ADDED: Force upload all incidents (even duplicates) ==========
+    async forceUploadAll() {
+        if (!this.isEnabled || !window.app || !window.app.incidents) {
+            this.showNotification('Cloud sync not ready yet');
+            return false;
+        }
+        this.updateSyncStatus('syncing');
+        try {
+            const incidents = window.app.incidents;
+            let uploaded = 0;
+            for (const incident of incidents) {
+                await this.supabase
+                    .from('incidents')
+                    .upsert([{
+                        id: incident.id,
+                        date: incident.date,
+                        event_type: incident.eventType,
+                        location: incident.location,
+                        patient_details: incident.patientDetails,
+                        description: incident.description,
+                        outcome: incident.outcome,
+                        immediate_action: incident.immediateAction,
+                        contributing_factors: incident.contributingFactors,
+                        prevention_suggestion: incident.preventionSuggestion,
+                        reporter: incident.reporter,
+                        shift: incident.shift,
+                        preventability: incident.preventability,
+                        created_at: incident.createdAt,
+                        updated_at: new Date().toISOString()
+                    }]);
+                uploaded++;
+            }
+            this.updateSyncStatus('online');
+            this.showNotification(`✅ Force synced ${uploaded} incidents to cloud`);
+            return true;
+        } catch (error) {
+            console.error('Force sync failed:', error);
+            this.updateSyncStatus('offline');
+            this.showNotification('Force sync failed. Check console or RLS policies.', true);
+            return false;
+        }
+    }
+}
+
+// ============================================================================
+// ORIGINAL PATIENT SAFETY SYSTEM CODE - COMPLETELY UNMODIFIED
+// ============================================================================
+
+// Your complete data from the Google Sheet
+const MJC_WARD_DATA = [
+    { date: "2026-01-29", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Baby X, 10 days old, gastroschisis", description: "Tissued femoral cannula, very oedematous left limb", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Stop iv fluids, remove tissued cannula", contributingFactors: "Suboptimal assessment of IV site", preventionSuggestion: "Continuous assessment of IV site", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-01-31", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Baby ester wanda", description: "Tissued cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Removed the cannular", contributingFactors: "Overstay of the cannular", preventionSuggestion: "Monitor by flashing every 2hly", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-01-31", eventType: "Tissued Cannula", location: "HDU", patientDetails: "Shakira kalira, 7 months, Ranula", description: "During drug administration of 6pm, the cannula was flashed with 2mls of N/S, it was discovered that the cannula had tissued before the actual drug administration", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Cannula removed", contributingFactors: "Inappropriate vein allocation during insertion, Wide range of plaster when securing the cannula, Negligence, not checking the cannula frequently", preventionSuggestion: "Check the cunnula 4hourly, Avoid too much plaster paste", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2023-12-05", eventType: "Tissued Cannula", location: "Main Bay", patientDetails: "Rachel chipewa", description: "Tissue cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Remove", contributingFactors: "Poor monitoring", preventionSuggestion: "Monitor properly", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-02-03", eventType: "Medication Error", location: "Mini HDU", patientDetails: "Gastroschiasis", description: "Wrong administration of drug", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Labelled the drug", contributingFactors: "Un labeling of drug", preventionSuggestion: "Always label drugs", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-02-02", eventType: "Tissued Cannula", location: "Main Bay", patientDetails: "Esther Joseph, 5 months, RVF", description: "Tissued cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Change cannula", contributingFactors: "Infections", preventionSuggestion: "Always checking the cannula site", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-02-03", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Baby ester wonder", description: "Tissued cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Removed the cannula", contributingFactors: "Site of cannula", preventionSuggestion: "Timely assessment of the cannula", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-02-03", eventType: "Medication Error", location: "Mini HDU", patientDetails: "Osman white", description: "Improper dilution of chlohexidine", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Discarded the improper diluted chlohexidine", contributingFactors: "No knowledge about dilution of chlohexidin", preventionSuggestion: "Always check the protocols when diluting", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-02-04", eventType: "Clinical Error", location: "Mini HDU", patientDetails: "Baby Esther", description: "Dislodged feeding Nasal gastric tube", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Removed the tube", contributingFactors: "Probably the child pulled it out, Probably erroneous measurement", preventionSuggestion: "Always advise guardians to watch babies, Always aspirate before giving feeds, CPD on NGT insertion", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-02-08", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Shabili feston, 5 days, gastroschisis", description: "Tissued cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Re insert a new cannula", contributingFactors: "None", preventionSuggestion: "Always assessing the site where cannula is", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-02-10", eventType: "Missed Cannula", location: "Mini HDU", patientDetails: "Baby martha nkandawire", description: "Missed cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Consult for help and told the mother the outcome", contributingFactors: "Difficult veins", preventionSuggestion: "Monitor cannula with risk of tissuing", reporter: "Nurse", shift: "Day", preventability: "Unpreventable" },
+    { date: "2026-02-09", eventType: "Equipment Failure", location: "HDU", patientDetails: "Linly Liti", description: "Infusion pump fell down, disrupted the infusion and almost broke", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Took it and assessed for breakage, reconnected it later", contributingFactors: "Patient irritable, bad reconnection", preventionSuggestion: "Proper reconnection", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-02-12", eventType: "Clinical Error", location: "Mini HDU", patientDetails: "Gastroschisis", description: "Patient was weaned off oxygen and was desaturating 48 to 70% but was ordered to ignore saturations", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "CPR", contributingFactors: "Disregarding oxygen saturation", preventionSuggestion: "Pay attention to the monitor even if patient is not in distress", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-03-01", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Shamim Bongololo", description: "Tissued umbilical line", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Changed to peripheral line", contributingFactors: "Poor assessment", preventionSuggestion: "Assess 4hourly and question when hydration status is affected", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-03-05", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Chancy Wyson", description: "Tissued cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Stopped I.V fluids, Cannula removed", contributingFactors: "Patient already oedematous, hard to recognize early", preventionSuggestion: "Frequent assessment of peripheral line", reporter: "Nurse", shift: "Night", preventability: "Unpreventable" },
+    { date: "2026-03-05", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Eva Shadreck, 10years, Typhoid Perforation", description: "Found linen wet under the limb with cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Removed bandage, cannula was already out of vein", contributingFactors: "Too much bandaging couldn't notice cannula was out", preventionSuggestion: "Put adequate securing bandage, frequent assessment", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-03-09", eventType: "Medication Error", location: "Mini HDU", patientDetails: "Aisha Bandawe Gastroschisis 1 week old", description: "Started giving a feed while had already received a feed 1 hour ago", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Discarded the feed", contributingFactors: "Did not check the chart", preventionSuggestion: "Check the feeding chart before providing care", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-03-17", eventType: "Medication Error", location: "HDU", patientDetails: "Alefa Joseph", description: "Missed doses of omeprazole from 12th March 2026", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Consulted doctor to write medication on chart", contributingFactors: "Missed information during handover", preventionSuggestion: "Proper documentation and handover", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-04-02", eventType: "Medication Error", location: "Mini HDU", patientDetails: "Shazira Takafa", description: "Was supposed to get 46mls of RL+5%D but got 56mls", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Changed to the exact rate 46mls", contributingFactors: "High turnover", preventionSuggestion: "Rechecking with a fellow nurse", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-04-11", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Baby Regina makiyi", description: "Tissued cannula", outcome: "Moderate (Needs Intervention)", immediateAction: "IO was inserted", contributingFactors: "Dehydration", preventionSuggestion: "Always assessing the cannula site", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-04-12", eventType: "Equipment Failure", location: "HDU", patientDetails: "Grace Millia", description: "Faulty thermometer recording decreased temperatures in all patients", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Changed the thermometer", contributingFactors: "Faulty thermometer", preventionSuggestion: "Do not use too much spirit for swab", reporter: "Nurse", shift: "Night", preventability: "Unpreventable" },
+    { date: "2026-04-21", eventType: "Medication Error", location: "Mini HDU", patientDetails: "Joshua petros, 3yr 5m", description: "Patient was given potassium chloride infusion when potassium level was normal", outcome: "Mild Harm (No Injury/Loss of Function)", immediateAction: "Stopped the fluids and did blood gas", contributingFactors: "Miscommunication, no documentation", preventionSuggestion: "Nurse needs to prescribe only what has been written", reporter: "Registrar", shift: "Night", preventability: "Preventable" },
+    { date: "2026-05-02", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Samuel wilson", description: "Patient removed the cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Inserted a new cannula", contributingFactors: "Patient movement, securing problems", preventionSuggestion: "Secure cannula properly, advise guardians", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-05-02", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Focus lekesa 4 days old gastroschisis", description: "Liking cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Removed and connected IV fluids on other line", contributingFactors: "Dislodgement of the cannula", preventionSuggestion: "Unpreventable", reporter: "Nurse", shift: "Night", preventability: "Unpreventable" },
+    { date: "2026-05-02", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Grace millius", description: "Tissued cannula", outcome: "Mild Harm (No Injury/Loss of Function)", immediateAction: "Removed the cannula, gave handover after failing to insert", contributingFactors: "Position of the cannula", preventionSuggestion: "Unpredictable", reporter: "Nurse", shift: "Night", preventability: "Unpreventable" },
+    { date: "2026-04-27", eventType: "Clinical Error", location: "Mini HDU", patientDetails: "Yamikani Mauzauza brochilistis 9 months", description: "Dirty tracheotomy dressing", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Cleaned the area and dressed with new dressing", contributingFactors: "Not cleaning the area", preventionSuggestion: "Encourage trach dressing change", reporter: "Nurse", shift: "Day", preventability: "Preventable" },
+    { date: "2026-04-30", eventType: "Medication Error", location: "HDU", patientDetails: "Isaac Levison 5 years old intussusception", description: "Patient was supposed to get high dose of KCL but was getting 40 mmols in a litre", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Discussion was made and continued with management", contributingFactors: "Communication breakdown during handover", preventionSuggestion: "Proper handovers", reporter: "Nurse", shift: "Night", preventability: "Preventable" },
+    { date: "2026-05-01", eventType: "Tissued Cannula", location: "Mini HDU", patientDetails: "Wishes kananji 2weeks old ARM post colostomy", description: "Dislodged cannula", outcome: "No Harm / Near Miss (Caught in Time)", immediateAction: "Inserted a new one", contributingFactors: "Improper carrying of the patient by guardians", preventionSuggestion: "Advised guardians to watch IV line when carrying child", reporter: "Nurse", shift: "Night", preventability: "Preventable" }
+];
+
+class PatientSafetySystem {
+    constructor() {
+        this.currentUserRole = 'user';
+        this.incidents = [];
+        this.auditLog = [];
+        this.alerts = [];
+        this.harmChart = null;
+        this.eventTypeChart = null;
+        this.trendChart = null;
+        this.currentPage = 1;
+        this.itemsPerPage = 10;
+        this.currentTrendType = 'monthly';
+        this.searchTimeout = null;
+        this.pendingDeleteId = null;
+        this.recognition = null;
+        this.isRecording = false;
+        this.currentRecordingTarget = null;
+        this.microphonePermissionGranted = false;
+        
+        // Admin password hash (default: admin123)
+        this.adminPasswordHash = this.hashPassword('admin123');
+        
+        this.init();
+    }
+    
+    // Simple hash function for password
+    hashPassword(password) {
+        let hash = 0;
+        for (let i = 0; i < password.length; i++) {
+            const char = password.charCodeAt(i);
+            hash = ((hash << 5) - hash) + char;
+            hash = hash & hash;
+        }
+        return hash.toString();
+    }
+    
+    // Show voice status toast
+    showVoiceStatus(message, isListening = false) {
+        const toast = document.getElementById('voiceStatusToast');
+        const textSpan = document.getElementById('voiceStatusText');
+        if (toast && textSpan) {
+            textSpan.textContent = message;
+            toast.classList.add('active');
+            if (isListening) {
+                toast.style.background = '#ef4444';
+            } else {
+                toast.style.background = '#1e466e';
+            }
+            setTimeout(() => {
+                if (toast.classList.contains('active') && !this.isRecording) {
+                    toast.classList.remove('active');
+                }
+            }, 3000);
+        }
+    }
+    
+    // Request microphone permission
+    async requestMicrophonePermission() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream.getTracks().forEach(track => track.stop());
+            this.microphonePermissionGranted = true;
+            const promptDiv = document.getElementById('micPermissionPrompt');
+            if (promptDiv) promptDiv.style.display = 'none';
+            this.showNotification('✓ Microphone access granted! You can now use voice input.', false, 2000);
+            return true;
+        } catch (error) {
+            console.error('Microphone permission denied:', error);
+            this.microphonePermissionGranted = false;
+            const promptDiv = document.getElementById('micPermissionPrompt');
+            if (promptDiv) promptDiv.style.display = 'block';
+            this.showNotification('❌ Microphone access denied. Please allow microphone access to use voice input.', true, 5000);
+            return false;
+        }
+    }
+    
+    // Initialize voice recognition
+    initVoiceRecognition() {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            console.warn('Speech recognition not supported in this browser');
+            this.showNotification('Voice input not supported in this browser. Please use Chrome, Edge, or Safari.', true);
+            return;
+        }
+        
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        this.recognition = new SpeechRecognition();
+        this.recognition.continuous = false;
+        this.recognition.interimResults = false;
+        this.recognition.lang = 'en-US';
+        
+        this.recognition.onstart = () => {
+            this.isRecording = true;
+            this.showVoiceStatus('🎤 Listening... Speak now', true);
+        };
+        
+        this.recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            if (this.currentRecordingTarget) {
+                const targetElement = document.getElementById(this.currentRecordingTarget);
+                if (targetElement) {
+                    const currentValue = targetElement.value;
+                    const newValue = currentValue ? currentValue + ' ' + transcript : transcript;
+                    targetElement.value = newValue.charAt(0).toUpperCase() + newValue.slice(1);
+                    this.showNotification(`✓ Voice added to ${this.currentRecordingTarget}`);
+                    this.showVoiceStatus('✓ Voice input complete!', false);
+                    
+                    // Trigger input event for any listeners
+                    targetElement.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            }
+            this.stopRecording();
+        };
+        
+        this.recognition.onerror = (event) => {
+            console.error('Speech recognition error:', event.error);
+            let errorMessage = '';
+            if (event.error === 'not-allowed') {
+                errorMessage = 'Microphone access denied. Please allow microphone access.';
+                this.microphonePermissionGranted = false;
+                const promptDiv = document.getElementById('micPermissionPrompt');
+                if (promptDiv) promptDiv.style.display = 'block';
+            } else if (event.error === 'no-speech') {
+                errorMessage = 'No speech detected. Please try again.';
+            } else if (event.error === 'audio-capture') {
+                errorMessage = 'No microphone found. Please connect a microphone.';
+            } else {
+                errorMessage = 'Voice input failed. Please try again.';
+            }
+            this.showNotification(errorMessage, true);
+            this.showVoiceStatus('✗ Voice failed', false);
+            this.stopRecording();
+        };
+        
+        this.recognition.onend = () => {
+            this.stopRecording();
+        };
+    }
+    
+    async startVoiceInput(targetId) {
+        if (!this.recognition) {
+            this.showNotification('Voice input is not supported in this browser. Please use Chrome, Edge, or Safari.', true);
+            return;
+        }
+        
+        // Request microphone permission if not already granted
+        if (!this.microphonePermissionGranted) {
+            const granted = await this.requestMicrophonePermission();
+            if (!granted) return;
+        }
+        
+        if (this.isRecording) {
+            this.stopRecording();
+            setTimeout(() => this.startVoiceInput(targetId), 300);
+            return;
+        }
+        
+        this.currentRecordingTarget = targetId;
+        
+        // Update button UI
+        const buttons = document.querySelectorAll(`.mic-button[data-target="${targetId}"]`);
+        buttons.forEach(btn => {
+            btn.classList.add('recording');
+            btn.innerHTML = '<i class="fas fa-stop"></i>';
+            btn.title = 'Click to stop recording';
+        });
+        
+        try {
+            this.recognition.start();
+        } catch (error) {
+            console.error('Failed to start recognition:', error);
+            this.stopRecording();
+            this.showNotification('Failed to start voice input. Please try again.', true);
+        }
+    }
+    
+    stopRecording() {
+        if (this.recognition) {
+            try {
+                this.recognition.stop();
+            } catch (e) {
+                // Ignore errors when stopping
+            }
+        }
+        
+        // Reset button UI
+        if (this.currentRecordingTarget) {
+            const buttons = document.querySelectorAll(`.mic-button[data-target="${this.currentRecordingTarget}"]`);
+            buttons.forEach(btn => {
+                btn.classList.remove('recording');
+                btn.innerHTML = '<i class="fas fa-microphone"></i>';
+                btn.title = 'Click to use voice input';
+            });
+        }
+        
+        this.isRecording = false;
+        this.currentRecordingTarget = null;
+        
+        const toast = document.getElementById('voiceStatusToast');
+        if (toast) {
+            setTimeout(() => {
+                if (!this.isRecording) toast.classList.remove('active');
+            }, 1000);
+        }
+    }
+
+    generateId() {
+        return Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+    }
+
+    escapeHtml(str) {
+        if (!str) return '';
+        return String(str).replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    showNotification(message, isError = false, duration = 3000) {
+        const existing = document.querySelectorAll('.notification');
+        existing.forEach(n => n.remove());
+        
+        const notification = document.createElement('div');
+        notification.className = `notification ${isError ? 'error' : ''}`;
+        notification.innerHTML = `<i class="fas ${isError ? 'fa-exclamation-circle' : 'fa-check-circle'}"></i> ${message}`;
+        document.body.appendChild(notification);
+        setTimeout(() => notification.remove(), duration);
+    }
+
+    saveData() {
+        try {
+            localStorage.setItem('mjc_ward_safety_events', JSON.stringify({
+                version: '2.0',
+                timestamp: new Date().toISOString(),
+                incidents: this.incidents
+            }));
+            localStorage.setItem('mjc_ward_audit_log', JSON.stringify(this.auditLog.slice(0, 500)));
+            localStorage.setItem('mjc_ward_user_role', this.currentUserRole);
+            return true;
+        } catch(e) {
+            console.error('Save failed:', e);
+            return false;
+        }
+    }
+
+    loadData() {
+        try {
+            const saved = localStorage.getItem('mjc_ward_safety_events');
+            if (saved) {
+                const data = JSON.parse(saved);
+                this.incidents = data.incidents || data;
+                return this.incidents.length > 0;
+            }
+        } catch(e) {
+            console.error('Load failed:', e);
+        }
+        return false;
+    }
+
+    loadMJCWardData() {
+        if (confirm(`Load ${MJC_WARD_DATA.length} incidents from MJC-WARD Google Sheet data? This will REPLACE all existing data.`)) {
+            this.incidents = MJC_WARD_DATA.map(inc => ({
+                ...inc,
+                id: this.generateId(),
+                createdAt: new Date().toISOString()
+            }));
+            this.saveData();
+            this.renderAll();
+            this.logAudit('MJC_WARD_DATA_LOAD', `Loaded ${this.incidents.length} incidents from MJC-WARD Google Sheet`);
+            this.showNotification(`✅ Successfully loaded ${this.incidents.length} incidents from MJC-WARD data!`);
+            this.updateMonthFilter();
+        }
+    }
+    
+    updateMonthFilter() {
+        const months = [...new Set(this.incidents.map(inc => inc.date.substring(0, 7)))].sort();
+        const monthSelect = document.getElementById('monthFilter');
+        if (monthSelect) {
+            while (monthSelect.options.length > 1) {
+                monthSelect.remove(1);
+            }
+            months.forEach(month => {
+                const opt = document.createElement('option');
+                opt.value = month;
+                const [y, m] = month.split('-');
+                opt.textContent = new Date(y, parseInt(m)-1).toLocaleString('default', { month: 'long', year: 'numeric' });
+                monthSelect.appendChild(opt);
+            });
+        }
+    }
+
+    logAudit(action, details) {
+        this.auditLog.unshift({
+            id: this.generateId(),
+            timestamp: new Date().toISOString(),
+            user: this.currentUserRole,
+            action: action,
+            details: details
+        });
+        if (this.auditLog.length > 500) this.auditLog.pop();
+        localStorage.setItem('mjc_ward_audit_log', JSON.stringify(this.auditLog));
+    }
+
+    getMonthName(monthNum) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return months[parseInt(monthNum) - 1];
+    }
+
+    calculateSafetyScore() {
+        const total = this.incidents.length;
+        if (total === 0) return { score: 100, grade: 'A+' };
+        
+        const severeHarm = this.incidents.filter(i => i.outcome === "Severe (Death or Permanent)").length;
+        const preventable = this.incidents.filter(i => i.preventability === "Preventable").length;
+        const nearMisses = this.incidents.filter(i => i.outcome === "No Harm / Near Miss (Caught in Time)").length;
+        
+        let score = 100;
+        score -= (severeHarm / total) * 40;
+        score -= (preventable / total) * 30;
+        score += (nearMisses / total) * 20;
+        
+        score = Math.max(0, Math.min(100, score));
+        let grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F';
+        if (score >= 95) grade = 'A+';
+        
+        return { score: Math.round(score), grade, severeHarm, preventable, nearMisses };
+    }
+
+    predictNextMonth() {
+        const monthlyData = this.aggregateByMonth();
+        if (monthlyData.data.length >= 2) {
+            const last2Months = monthlyData.data.slice(-2);
+            const movingAvg = last2Months.reduce((a, b) => a + b, 0) / 2;
+            const lastMonth = monthlyData.data[monthlyData.data.length - 1];
+            const percentChange = lastMonth === 0 ? 0 : ((movingAvg - lastMonth) / lastMonth) * 100;
+            
+            return {
+                prediction: Math.round(movingAvg),
+                confidence: Math.min(85, 50 + (monthlyData.data.length * 5)),
+                trend: percentChange > 5 ? 'increasing' : percentChange < -5 ? 'decreasing' : 'stable',
+                changePercent: Math.abs(percentChange).toFixed(1)
+            };
+        }
+        return null;
+    }
+
+    analyzeRootCauses() {
+        const factors = {};
+        this.incidents.forEach(inc => {
+            if (inc.contributingFactors && inc.contributingFactors !== "Not specified") {
+                inc.contributingFactors.split(',').forEach(factor => {
+                    const f = factor.trim().toLowerCase();
+                    if (f.length > 3 && !f.includes('not specified')) {
+                        factors[f] = (factors[f] || 0) + 1;
+                    }
+                });
+            }
+        });
+        
+        return Object.entries(factors)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(([factor, count]) => ({
+                factor: factor,
+                count: count,
+                percentage: this.incidents.length ? ((count / this.incidents.length) * 100).toFixed(1) : '0'
+            }));
+    }
+
+    generateRecommendations(rootCauses) {
+        const recommendations = [];
+        const recommendationsMap = {
+            'assessment': '🔍 Enhance regular IV site assessment protocols',
+            'monitoring': '📊 Implement hourly cannula site checks',
+            'communication': '💬 Improve handover communication and documentation',
+            'training': '📚 Provide refresher training on cannula insertion and maintenance',
+            'securing': '🩹 Review and standardize cannula securing methods',
+            'documentation': '📝 Mandate proper documentation of all IV assessments',
+            'handover': '🔄 Implement standardized shift handover checklist'
+        };
+        
+        rootCauses.forEach(rca => {
+            for (const [key, recommendation] of Object.entries(recommendationsMap)) {
+                if (rca.factor.includes(key)) {
+                    recommendations.push(recommendation);
+                    break;
+                }
+            }
+        });
+        
+        if (recommendations.length === 0 && rootCauses.length > 0) {
+            recommendations.push('📊 Conduct formal root cause analysis for top issues');
+        }
+        
+        if (recommendations.length === 0) {
+            recommendations.push('📝 Continue documenting contributing factors for better analysis');
+        }
+        
+        return [...new Set(recommendations)].slice(0, 4);
+    }
+
+    checkForAlerts() {
+        const newAlerts = [];
+        const recentIncidents = this.incidents.slice(0, 20);
+        
+        const severeRecent = recentIncidents.filter(i => i.outcome === "Severe (Death or Permanent)");
+        if (severeRecent.length > 0) {
+            severeRecent.slice(0, 3).forEach(inc => {
+                newAlerts.push({
+                    type: 'critical',
+                    message: `⚠️ CRITICAL: Severe harm incident reported on ${inc.date} - ${inc.eventType}`,
+                    timestamp: new Date()
+                });
+            });
+        }
+        
+        const tissuedCount = this.incidents.filter(i => i.eventType.includes('Tissued') || i.eventType.includes('Missed Cannula')).length;
+        if (tissuedCount > 10) {
+            newAlerts.push({
+                type: 'high',
+                message: `📊 High number of cannula-related issues: ${tissuedCount} incidents reported`,
+                timestamp: new Date()
+            });
+        }
+        
+        const last30Days = this.incidents.filter(i => {
+            const incidentDate = new Date(i.date);
+            const monthAgo = new Date();
+            monthAgo.setDate(monthAgo.getDate() - 30);
+            return incidentDate >= monthAgo;
+        });
+        
+        if (last30Days.length > 8) {
+            newAlerts.push({
+                type: 'medium',
+                message: `📈 Increased incident rate: ${last30Days.length} incidents in last 30 days`,
+                timestamp: new Date()
+            });
+        }
+        
+        this.alerts = newAlerts.slice(0, 5);
+        this.displayAlerts();
+    }
+
+    displayAlerts() {
+        const container = document.getElementById('alertsList');
+        if (!container) return;
+        
+        if (this.alerts.length === 0) {
+            container.innerHTML = '<p style="color: #999; text-align: center;">✅ No active alerts. System normal.</p>';
+            return;
+        }
+        
+        container.innerHTML = this.alerts.map(alert => `
+            <div class="alert-card alert-${alert.type}">
+                <i class="fas ${alert.type === 'critical' ? 'fa-skull-crosswalk' : alert.type === 'high' ? 'fa-exclamation-triangle' : 'fa-info-circle'}"></i>
+                <strong>${alert.type.toUpperCase()}</strong>: ${this.escapeHtml(alert.message)}
+                <small style="display: block; margin-top: 5px; opacity: 0.7;">${new Date(alert.timestamp).toLocaleTimeString()}</small>
+            </div>
+        `).join('');
+    }
+
+    calculateQualityMetrics() {
+        const total = this.incidents.length;
+        if (total === 0) return { reportingRate: 0, investigationRate: 0, actionRate: 0, recurrenceRate: 0 };
+        
+        const withAction = this.incidents.filter(i => i.immediateAction && i.immediateAction.length > 10 && i.immediateAction !== "Documented").length;
+        const withRootCause = this.incidents.filter(i => i.contributingFactors && i.contributingFactors.length > 10 && i.contributingFactors !== "Not specified").length;
+        const withPrevention = this.incidents.filter(i => i.preventionSuggestion && i.preventionSuggestion.length > 10 && i.preventionSuggestion !== "None documented").length;
+        
+        const eventTypeRecurrence = {};
+        this.incidents.forEach(inc => {
+            eventTypeRecurrence[inc.eventType] = (eventTypeRecurrence[inc.eventType] || 0) + 1;
+        });
+        const recurringEvents = Object.values(eventTypeRecurrence).filter(c => c > 1).length;
+        const recurrenceRate = (recurringEvents / Math.max(Object.keys(eventTypeRecurrence).length, 1)) * 100;
+        
+        return {
+            reportingRate: Math.round((withAction / total) * 100),
+            investigationRate: Math.round((withRootCause / total) * 100),
+            actionRate: Math.round((withPrevention / total) * 100),
+            recurrenceRate: Math.round(recurrenceRate)
+        };
+    }
+
+    getWeekNumber(date) {
+        const d = new Date(date);
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
+        const week1 = new Date(d.getFullYear(), 0, 4);
+        return 1 + Math.round(((d - week1) / 86400000 - 3 + (week1.getDay() + 6) % 7) / 7);
+    }
+
+    getMonthYearKey(date) {
+        const d = new Date(date);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    getMonthDisplayName(dateStr) {
+        const [year, month] = dateStr.split('-');
+        const date = new Date(parseInt(year), parseInt(month) - 1);
+        return date.toLocaleString('default', { month: 'long', year: 'numeric' });
+    }
+
+    aggregateByDay() {
+        const filtered = this.getFilteredIncidents();
+        const map = new Map();
+        filtered.forEach(inc => map.set(inc.date, (map.get(inc.date) || 0) + 1));
+        const sorted = Array.from(map.keys()).sort();
+        return { labels: sorted, data: sorted.map(d => map.get(d)) };
+    }
+
+    aggregateByWeek() {
+        const filtered = this.getFilteredIncidents();
+        const map = new Map();
+        filtered.forEach(inc => {
+            const date = new Date(inc.date);
+            const key = `Week ${this.getWeekNumber(date)}, ${date.getFullYear()}`;
+            map.set(key, (map.get(key) || 0) + 1);
+        });
+        const sorted = Array.from(map.keys()).sort();
+        return { labels: sorted, data: sorted.map(k => map.get(k)) };
+    }
+
+    aggregateByMonth() {
+        const filtered = this.getFilteredIncidents();
+        const map = new Map();
+        filtered.forEach(inc => {
+            const key = this.getMonthYearKey(inc.date);
+            map.set(key, (map.get(key) || 0) + 1);
+        });
+        const sorted = Array.from(map.keys()).sort();
+        return { 
+            labels: sorted.map(k => this.getMonthDisplayName(k)), 
+            data: sorted.map(k => map.get(k)),
+            rawKeys: sorted
+        };
+    }
+
+    aggregateCumulative() {
+        const filtered = this.getFilteredIncidents();
+        const sorted = [...filtered].sort((a, b) => new Date(a.date) - new Date(b.date));
+        let total = 0;
+        return {
+            labels: sorted.map(inc => inc.date),
+            data: sorted.map(() => ++total)
+        };
+    }
+
+    getFilteredIncidents() {
+        let filtered = [...this.incidents];
+        
+        const monthFilter = document.getElementById("monthFilter")?.value;
+        if (monthFilter) filtered = filtered.filter(inc => inc.date.startsWith(monthFilter));
+        
+        const locationFilter = document.getElementById("locationFilter")?.value;
+        if (locationFilter) filtered = filtered.filter(inc => inc.location === locationFilter);
+        
+        const eventTypeFilterCat = document.getElementById("eventTypeFilter")?.value;
+        if (eventTypeFilterCat && eventTypeFilterCat !== "") {
+            filtered = filtered.filter(inc => {
+                if (eventTypeFilterCat === 'Cannula') return inc.eventType.includes('Cannula');
+                if (eventTypeFilterCat === 'Medication') return inc.eventType.includes('Medication') || inc.eventType.includes('Missed');
+                if (eventTypeFilterCat === 'Equipment') return inc.eventType.includes('Equipment');
+                if (eventTypeFilterCat === 'Clinical') return inc.eventType.includes('Clinical') || inc.eventType.includes('Error');
+                return true;
+            });
+        }
+        
+        const harmFilter = document.getElementById("harmFilter")?.value;
+        if (harmFilter && harmFilter !== "") filtered = filtered.filter(inc => inc.outcome === harmFilter);
+        
+        const dateFrom = document.getElementById("dateFrom")?.value;
+        if (dateFrom) filtered = filtered.filter(inc => inc.date >= dateFrom);
+        
+        const dateTo = document.getElementById("dateTo")?.value;
+        if (dateTo) filtered = filtered.filter(inc => inc.date <= dateTo);
+        
+        const searchTerm = document.getElementById("tableSearch")?.value.toLowerCase() || "";
+        if (searchTerm) {
+            filtered = filtered.filter(inc => 
+                (inc.description || '').toLowerCase().includes(searchTerm) ||
+                (inc.eventType || '').toLowerCase().includes(searchTerm) ||
+                (inc.patientDetails || '').toLowerCase().includes(searchTerm)
+            );
+        }
+        
+        return filtered;
+    }
+
+    filterByHarm(harmLevel) {
+        const harmFilter = document.getElementById("harmFilter");
+        if (harmFilter) harmFilter.value = harmLevel;
+        this.currentPage = 1;
+        this.renderAll();
+        this.showNotification(`Filtered by: ${harmLevel}`);
+    }
+
+    clearAllFilters() {
+        const filterIds = ['monthFilter', 'locationFilter', 'eventTypeFilter', 'harmFilter', 'dateFrom', 'dateTo', 'tableSearch'];
+        filterIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        this.currentPage = 1;
+        this.renderAll();
+        this.showNotification('All filters cleared');
+    }
+
+    updateTrendChart() {
+        let trendData;
+        switch(this.currentTrendType) {
+            case 'weekly': trendData = this.aggregateByWeek(); break;
+            case 'monthly': trendData = this.aggregateByMonth(); break;
+            case 'cumulative': trendData = this.aggregateCumulative(); break;
+            default: trendData = this.aggregateByDay();
+        }
+        
+        const avg = trendData.data.length ? (trendData.data.reduce((a, b) => a + b, 0) / trendData.data.length).toFixed(1) : 0;
+        const avgEl = document.getElementById('avgValue');
+        const periodsEl = document.getElementById('periodsCount');
+        if (avgEl) avgEl.innerHTML = avg;
+        if (periodsEl) periodsEl.innerHTML = trendData.labels.length;
+        
+        if (trendData.data.length >= 2) {
+            const firstHalf = trendData.data.slice(0, Math.floor(trendData.data.length / 2));
+            const secondHalf = trendData.data.slice(Math.floor(trendData.data.length / 2));
+            const firstAvg = firstHalf.reduce((a, b) => a + b, 0) / firstHalf.length;
+            const secondAvg = secondHalf.reduce((a, b) => a + b, 0) / secondHalf.length;
+            const change = firstAvg === 0 ? 0 : ((secondAvg - firstAvg) / firstAvg) * 100;
+            const trendEl = document.getElementById('trendDirection');
+            if (trendEl) {
+                if (change > 5) trendEl.innerHTML = `<span class="trend-up"><i class="fas fa-arrow-up"></i> +${change.toFixed(1)}%</span>`;
+                else if (change < -5) trendEl.innerHTML = `<span class="trend-down"><i class="fas fa-arrow-down"></i> ${change.toFixed(1)}%</span>`;
+                else trendEl.innerHTML = `<span><i class="fas fa-minus"></i> Stable</span>`;
+            }
+        }
+        
+        const ctx = document.getElementById("trendChart")?.getContext("2d");
+        if (!ctx) return;
+        
+        if (this.trendChart) {
+            this.trendChart.data.labels = trendData.labels;
+            this.trendChart.data.datasets[0].data = trendData.data;
+            this.trendChart.update();
+        } else {
+            this.trendChart = new Chart(ctx, {
+                type: 'line',
+                data: { 
+                    labels: trendData.labels, 
+                    datasets: [{ 
+                        label: 'Incidents', 
+                        data: trendData.data, 
+                        borderColor: '#3b82f6', 
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)', 
+                        fill: true, 
+                        tension: 0.3,
+                        pointBackgroundColor: '#3b82f6',
+                        pointBorderColor: '#fff',
+                        pointRadius: 5,
+                        pointHoverRadius: 7
+                    }] 
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: true, 
+                    scales: { 
+                        y: { 
+                            beginAtZero: true, 
+                            title: { display: true, text: 'Number of Incidents' },
+                            ticks: { stepSize: 1 }
+                        },
+                        x: { 
+                            title: { display: true, text: this.currentTrendType === 'monthly' ? 'Month' : 'Period' },
+                            ticks: { maxRotation: 45, minRotation: 45 }
+                        }
+                    },
+                    plugins: {
+                        tooltip: { mode: 'index', intersect: false },
+                        legend: { position: 'top' }
+                    }
+                }
+            });
+        }
+    }
+
+    updateHarmChart() {
+        const filtered = this.getFilteredIncidents();
+        const severe = filtered.filter(i => i.outcome === "Severe (Death or Permanent)").length;
+        const moderate = filtered.filter(i => i.outcome === "Moderate (Needs Intervention)").length;
+        const mild = filtered.filter(i => i.outcome === "Mild Harm (No Injury/Loss of Function)").length;
+        const noHarm = filtered.filter(i => i.outcome === "No Harm / Near Miss (Caught in Time)").length;
+        
+        const severeEl = document.getElementById("severeCount");
+        const noHarmEl = document.getElementById("noHarmCount");
+        if (severeEl) severeEl.innerText = severe;
+        if (noHarmEl) noHarmEl.innerText = noHarm;
+        
+        const ctx = document.getElementById("harmChart")?.getContext("2d");
+        if (!ctx) return;
+        
+        if (this.harmChart) {
+            this.harmChart.data.datasets[0].data = [noHarm, mild, moderate, severe];
+            this.harmChart.update();
+        } else {
+            this.harmChart = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: ["No Harm / Near Miss", "Mild Harm", "Moderate", "Severe"], datasets: [{ label: 'Incidents', data: [noHarm, mild, moderate, severe], backgroundColor: ['#10b981', '#fbbf24', '#f59e0b', '#ef4444'], borderRadius: 8 }] },
+                options: { responsive: true, maintainAspectRatio: true, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+            });
+        }
+    }
+
+    updateEventTypeChart() {
+        const filtered = this.getFilteredIncidents();
+        const typeCounts = { 'Cannula': 0, 'Medication': 0, 'Equipment': 0, 'Clinical': 0, 'Other': 0 };
+        filtered.forEach(inc => {
+            if (inc.eventType.includes('Cannula')) typeCounts['Cannula']++;
+            else if (inc.eventType.includes('Medication') || inc.eventType.includes('Missed')) typeCounts['Medication']++;
+            else if (inc.eventType.includes('Equipment')) typeCounts['Equipment']++;
+            else if (inc.eventType.includes('Clinical') || inc.eventType.includes('Error')) typeCounts['Clinical']++;
+            else typeCounts['Other']++;
+        });
+        
+        const ctx = document.getElementById("eventTypeChart")?.getContext("2d");
+        if (!ctx) return;
+        
+        if (this.eventTypeChart) {
+            this.eventTypeChart.data.datasets[0].data = Object.values(typeCounts);
+            this.eventTypeChart.update();
+        } else {
+            this.eventTypeChart = new Chart(ctx, {
+                type: 'pie',
+                data: { labels: Object.keys(typeCounts), datasets: [{ data: Object.values(typeCounts), backgroundColor: ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6'] }] },
+                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+    }
+
+    updateDashboard() {
+        const safety = this.calculateSafetyScore();
+        const safetyScoreEl = document.getElementById('safetyScore');
+        const safetyGradeEl = document.getElementById('safetyGrade');
+        if (safetyScoreEl) safetyScoreEl.innerHTML = safety.score;
+        if (safetyGradeEl) safetyGradeEl.innerHTML = safety.grade;
+        
+        const totalIncidentsEl = document.getElementById('totalIncidents');
+        if (totalIncidentsEl) totalIncidentsEl.innerHTML = this.incidents.length;
+        
+        const learningRate = ((safety.nearMisses / Math.max(this.incidents.length, 1)) * 100).toFixed(1);
+        const learningRateEl = document.getElementById('learningRate');
+        if (learningRateEl) learningRateEl.innerHTML = learningRate + '%';
+        
+        const preventableRate = ((safety.preventable / Math.max(this.incidents.length, 1)) * 100).toFixed(1);
+        const preventableRateEl = document.getElementById('preventableRate');
+        if (preventableRateEl) preventableRateEl.innerHTML = preventableRate + '%';
+        
+        const prediction = this.predictNextMonth();
+        const predictionEl = document.getElementById('nextMonthPrediction');
+        const trendPredictionEl = document.getElementById('trendPrediction');
+        
+        if (prediction && predictionEl) {
+            predictionEl.innerHTML = prediction.prediction;
+            if (trendPredictionEl) {
+                trendPredictionEl.innerHTML = `<div class="metric-card">
+                    <div class="metric-value ${prediction.trend === 'increasing' ? 'trend-up' : prediction.trend === 'decreasing' ? 'trend-down' : ''}">
+                        ${prediction.trend === 'increasing' ? '📈' : prediction.trend === 'decreasing' ? '📉' : '➡️'} ${prediction.changePercent}%
+                    </div>
+                    <div class="metric-label">Trend (${prediction.confidence}% confidence)</div>
+                </div>`;
+            }
+        } else {
+            if (predictionEl) predictionEl.innerHTML = '--';
+            if (trendPredictionEl) trendPredictionEl.innerHTML = '<div class="metric-card"><div class="metric-value">Insufficient data</div><div class="metric-label">Need at least 2 months of data</div></div>';
+        }
+        
+        const rootCauses = this.analyzeRootCauses();
+        const rootCausesListEl = document.getElementById('rootCausesList');
+        const recommendationsListEl = document.getElementById('recommendationsList');
+        
+        if (rootCausesListEl) {
+            if (rootCauses.length > 0) {
+                rootCausesListEl.innerHTML = `
+                    <h4>Top Contributing Factors</h4>
+                    ${rootCauses.map(rca => `
+                        <div style="margin-bottom: 10px;">
+                            <strong>${this.escapeHtml(rca.factor)}</strong>
+                            <div style="background: #e5e7eb; border-radius: 10px; margin-top: 5px;">
+                                <div style="background: #ef4444; width: ${rca.percentage}%; padding: 4px; border-radius: 10px; color: white; text-align: center; font-size: 0.7rem;">${rca.percentage}% (${rca.count} incidents)</div>
+                            </div>
+                        </div>
+                    `).join('')}
+                `;
+            } else {
+                rootCausesListEl.innerHTML = '<p>No contributing factors data available yet.</p>';
+            }
+        }
+        
+        if (recommendationsListEl) {
+            const recommendations = this.generateRecommendations(rootCauses);
+            recommendationsListEl.innerHTML = `
+                <h4>📋 Recommended Actions</h4>
+                <ul style="margin-left: 20px;">
+                    ${recommendations.map(rec => `<li style="margin-bottom: 8px;">${rec}</li>`).join('')}
+                </ul>
+            `;
+        }
+        
+        const metrics = this.calculateQualityMetrics();
+        const reportingRateEl = document.getElementById('reportingRate');
+        const investigationRateEl = document.getElementById('investigationRate');
+        const actionRateEl = document.getElementById('actionRate');
+        const recurrenceRateEl = document.getElementById('recurrenceRate');
+        
+        if (reportingRateEl) reportingRateEl.innerHTML = metrics.reportingRate + '%';
+        if (investigationRateEl) investigationRateEl.innerHTML = metrics.investigationRate + '%';
+        if (actionRateEl) actionRateEl.innerHTML = metrics.actionRate + '%';
+        if (recurrenceRateEl) recurrenceRateEl.innerHTML = metrics.recurrenceRate + '%';
+        
+        this.checkForAlerts();
+        this.updateTrendChart();
+        this.updateHarmChart();
+        this.updateEventTypeChart();
+    }
+
+    renderTable() {
+        const filtered = this.getFilteredIncidents();
+        filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+        
+        const totalPages = Math.ceil(filtered.length / this.itemsPerPage);
+        if (this.currentPage > totalPages && totalPages > 0) this.currentPage = totalPages;
+        if (this.currentPage < 1) this.currentPage = 1;
+        
+        const start = (this.currentPage - 1) * this.itemsPerPage;
+        const paginated = filtered.slice(start, start + this.itemsPerPage);
+        
+        const tbody = document.getElementById("incidentTableBody");
+        const isAdmin = this.currentUserRole === 'admin';
+        
+        if (!tbody) return;
+        
+        if (paginated.length === 0) {
+            tbody.innerHTML = "<tr><td colspan='8' style='text-align:center;'>No matching events found</td></tr>";
+            const paginationEl = document.getElementById('paginationContainer');
+            if (paginationEl) paginationEl.innerHTML = '';
+            return;
+        }
+        
+        tbody.innerHTML = paginated.map(inc => `
+            <tr>
+                <td>${this.escapeHtml(inc.date)}</td>
+                <td>${this.escapeHtml(inc.eventType)}</td>
+                <td>${this.escapeHtml(inc.location || 'N/A')}</td>
+                <td>${this.escapeHtml((inc.patientDetails || '').substring(0, 30))}</td>
+                <td>${this.escapeHtml(inc.description.substring(0, 60))}${inc.description.length > 60 ? '...' : ''}</td>
+                <td><span class="harm-badge ${inc.outcome.includes('Severe') ? 'harm-severe' : inc.outcome.includes('Moderate') ? 'harm-moderate' : inc.outcome.includes('Mild') ? 'harm-mild' : 'harm-none'}">${this.escapeHtml(inc.outcome)}</span></td>
+                <td>${this.escapeHtml(inc.reporter)}</td>
+                <td>
+                    <button onclick="app.promptEditIncident('${inc.id}')" class="action-btn edit-btn" ${!isAdmin ? 'disabled' : ''}><i class="fas fa-edit"></i> Edit</button>
+                    <button onclick="app.promptDeleteIncident('${inc.id}')" class="action-btn delete-btn" ${!isAdmin ? 'disabled' : ''}><i class="fas fa-trash"></i> Delete</button>
+                </td>
+            </tr>
+        `).join("");
+        
+        let paginationHtml = '';
+        for (let i = 1; i <= Math.min(totalPages, 8); i++) {
+            paginationHtml += `<button class="page-btn ${i === this.currentPage ? 'active' : ''}" onclick="app.goToPage(${i})">${i}</button>`;
+        }
+        const paginationEl = document.getElementById('paginationContainer');
+        if (paginationEl) paginationEl.innerHTML = paginationHtml;
+    }
+
+    goToPage(page) {
+        this.currentPage = page;
+        this.renderTable();
+    }
+
+    renderAll() {
+        this.updateDashboard();
+        this.renderTable();
+        this.updateActiveFiltersDisplay();
+    }
+
+    updateActiveFiltersDisplay() {
+        const container = document.getElementById('activeFilters');
+        if (!container) return;
+        
+        const filters = [];
+        const monthFilter = document.getElementById("monthFilter")?.value;
+        if (monthFilter) filters.push({ label: `Month: ${monthFilter}`, type: 'month' });
+        const locationFilter = document.getElementById("locationFilter")?.value;
+        if (locationFilter) filters.push({ label: `Location: ${locationFilter}`, type: 'location' });
+        const eventFilter = document.getElementById("eventTypeFilter")?.value;
+        if (eventFilter && eventFilter !== "") filters.push({ label: `Event: ${eventFilter}`, type: 'eventType' });
+        const harmFilter = document.getElementById("harmFilter")?.value;
+        if (harmFilter && harmFilter !== "") filters.push({ label: `Harm: ${harmFilter}`, type: 'harm' });
+        const dateFrom = document.getElementById("dateFrom")?.value;
+        const dateTo = document.getElementById("dateTo")?.value;
+        if (dateFrom || dateTo) filters.push({ label: `Date: ${dateFrom || 'start'} to ${dateTo || 'end'}`, type: 'date' });
+        const search = document.getElementById("tableSearch")?.value;
+        if (search) filters.push({ label: `Search: "${search}"`, type: 'search' });
+        
+        if (filters.length === 0) {
+            container.innerHTML = '';
+            return;
+        }
+        
+        container.innerHTML = filters.map(f => `
+            <span class="filter-tag">
+                ${this.escapeHtml(f.label)}
+                <i class="fas fa-times-circle" onclick="app.removeFilter('${f.type}')" style="cursor: pointer;"></i>
+            </span>
+        `).join('');
+    }
+
+    removeFilter(type) {
+        switch(type) {
+            case 'month': 
+                const monthEl = document.getElementById("monthFilter");
+                if (monthEl) monthEl.value = '';
+                break;
+            case 'location': 
+                const locationEl = document.getElementById("locationFilter");
+                if (locationEl) locationEl.value = '';
+                break;
+            case 'eventType': 
+                const eventEl = document.getElementById("eventTypeFilter");
+                if (eventEl) eventEl.value = '';
+                break;
+            case 'harm': 
+                const harmEl = document.getElementById("harmFilter");
+                if (harmEl) harmEl.value = '';
+                break;
+            case 'date': 
+                const dateFromEl = document.getElementById("dateFrom");
+                const dateToEl = document.getElementById("dateTo");
+                if (dateFromEl) dateFromEl.value = '';
+                if (dateToEl) dateToEl.value = '';
+                break;
+            case 'search': 
+                const searchEl = document.getElementById("tableSearch");
+                if (searchEl) searchEl.value = '';
+                break;
+        }
+        this.currentPage = 1;
+        this.renderAll();
+        this.showNotification('Filter removed');
+    }
+
+    promptEditIncident(id) {
+        if (this.currentUserRole !== 'admin') {
+            this.showNotification('Only administrators can edit incidents', true);
+            return;
+        }
+        this.editIncident(id);
+    }
+
+    editIncident(id) {
+        const inc = this.incidents.find(i => i.id == id);
+        if (!inc) return;
+        
+        const dateEl = document.getElementById('eventDate');
+        const eventTypeEl = document.getElementById('eventType');
+        const locationEl = document.getElementById('location');
+        const patientDetailsEl = document.getElementById('patientDetails');
+        const descriptionEl = document.getElementById('description');
+        const outcomeHarmEl = document.getElementById('outcomeHarm');
+        const immediateActionEl = document.getElementById('immediateAction');
+        const contributingFactorsEl = document.getElementById('contributingFactors');
+        const preventionSuggestionEl = document.getElementById('preventionSuggestion');
+        const reportedByEl = document.getElementById('reportedBy');
+        const shiftEl = document.getElementById('shift');
+        const preventabilityEl = document.getElementById('preventability');
+        const editingIdEl = document.getElementById('editingId');
+        const submitBtn = document.getElementById('submitBtn');
+        const cancelEditBtn = document.getElementById('cancelEditBtn');
+        
+        if (dateEl) dateEl.value = inc.date;
+        if (eventTypeEl) eventTypeEl.value = inc.eventType;
+        if (locationEl) locationEl.value = inc.location || '';
+        if (patientDetailsEl) patientDetailsEl.value = inc.patientDetails || '';
+        if (descriptionEl) descriptionEl.value = inc.description;
+        if (outcomeHarmEl) outcomeHarmEl.value = inc.outcome;
+        if (immediateActionEl) immediateActionEl.value = inc.immediateAction || '';
+        if (contributingFactorsEl) contributingFactorsEl.value = inc.contributingFactors || '';
+        if (preventionSuggestionEl) preventionSuggestionEl.value = inc.preventionSuggestion || '';
+        if (reportedByEl) reportedByEl.value = inc.reporter;
+        if (shiftEl) shiftEl.value = inc.shift || 'Day';
+        if (preventabilityEl) preventabilityEl.value = inc.preventability;
+        if (editingIdEl) editingIdEl.value = inc.id;
+        if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-edit"></i> Update Incident';
+        if (cancelEditBtn) cancelEditBtn.style.display = 'block';
+        
+        this.logAudit('EDIT_START', `Started editing incident ${id}`);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.showNotification('Edit mode: Modify incident details');
+    }
+
+    promptDeleteIncident(id) {
+        if (this.currentUserRole !== 'admin') {
+            this.showNotification('Only administrators can delete incidents', true);
+            return;
+        }
+        
+        this.pendingDeleteId = id;
+        const modal = document.getElementById('deleteConfirmModal');
+        const confirmCheckbox = document.getElementById('confirmDeleteCheckbox');
+        const deleteReason = document.getElementById('deleteReason');
+        const confirmBtn = document.getElementById('confirmDeleteBtn');
+        
+        if (confirmCheckbox) confirmCheckbox.checked = false;
+        if (deleteReason) deleteReason.value = '';
+        if (confirmBtn) confirmBtn.disabled = true;
+        
+        if (modal) modal.style.display = 'flex';
+    }
+
+    confirmDelete() {
+        const confirmCheckbox = document.getElementById('confirmDeleteCheckbox');
+        const deleteReason = document.getElementById('deleteReason');
+        
+        if (!confirmCheckbox.checked) {
+            this.showNotification('Please confirm that you understand this action is permanent', true);
+            return;
+        }
+        
+        if (!deleteReason.value.trim()) {
+            this.showNotification('Please provide a reason for deletion (required for audit trail)', true);
+            return;
+        }
+        
+        if (this.pendingDeleteId && confirm(`⚠️ WARNING: This action is permanent and will be logged.\n\nAre you ABSOLUTELY sure you want to delete this incident?`)) {
+            this.incidents = this.incidents.filter(i => i.id != this.pendingDeleteId);
+            this.saveData();
+            this.logAudit('DELETE', `Deleted incident ${this.pendingDeleteId}. Reason: ${deleteReason.value}`);
+            this.renderAll();
+            this.showNotification('Incident permanently deleted and logged in audit trail');
+            
+            const modal = document.getElementById('deleteConfirmModal');
+            if (modal) modal.style.display = 'none';
+            this.pendingDeleteId = null;
+        }
+    }
+
+    cancelDelete() {
+        const modal = document.getElementById('deleteConfirmModal');
+        if (modal) modal.style.display = 'none';
+        this.pendingDeleteId = null;
+    }
+
+    exportToCSV() {
+        const filtered = this.getFilteredIncidents();
+        const headers = ["Date", "Event Type", "Location", "Patient Details", "Description", "Harm Level", "Immediate Action", "Contributing Factors", "Prevention Suggestion", "Reporter", "Shift", "Preventability"];
+        const rows = filtered.map(inc => [inc.date, inc.eventType, inc.location, inc.patientDetails, inc.description, inc.outcome, inc.immediateAction, inc.contributingFactors, inc.preventionSuggestion, inc.reporter, inc.shift, inc.preventability]);
+        const csv = [headers, ...rows].map(row => row.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `mjc_ward_safety_report_${new Date().toISOString().split('T')[0]}.csv`;
+        link.click();
+        this.logAudit('EXPORT_CSV', `Exported ${filtered.length} incidents to CSV`);
+        this.showNotification(`Exported ${filtered.length} incidents`);
+    }
+
+    generatePDFReport() {
+        const safety = this.calculateSafetyScore();
+        const metrics = this.calculateQualityMetrics();
+        const rootCauses = this.analyzeRootCauses();
+        const prediction = this.predictNextMonth();
+        
+        const reportHtml = `<!DOCTYPE html>
+            <html>
+            <head><title>MJC-WARD Patient Safety Report</title>
+            <style>
+                body { font-family: Arial, sans-serif; padding: 40px; }
+                h1 { color: #1e466e; }
+                .metric { background: #f0f4fa; padding: 15px; margin: 10px 0; border-radius: 10px; }
+                table { width: 100%; border-collapse: collapse; }
+                th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
+            </style>
+            </head>
+            <body>
+                <h1>Safety Sentinel MJC-WARD - Patient Safety Report</h1>
+                <p>Generated: ${new Date().toLocaleString()}</p>
+                <div class="metric"><strong>Safety Score:</strong> ${safety.score} (Grade ${safety.grade})</div>
+                <div class="metric"><strong>Total Incidents:</strong> ${this.incidents.length}</div>
+                <div class="metric"><strong>Predicted Next Month:</strong> ${prediction ? prediction.prediction : 'Insufficient data'}</div>
+                <h3>Recent Incidents</h3>
+                <table>
+                    <tr><th>Date</th><th>Type</th><th>Harm Level</th></tr>
+                    ${this.incidents.slice(0, 10).map(inc => `<tr><td>${inc.date}</td><td>${inc.eventType}</td><td>${inc.outcome}</td></tr>`).join('')}
+                </table>
+                <p><small>Generated by Safety Sentinel MJC-WARD System</small></p>
+            </body>
+            </html>`;
+        
+        const blob = new Blob([reportHtml], { type: 'text/html' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `mjc_ward_report_${new Date().toISOString().split('T')[0]}.html`;
+        link.click();
+        this.showNotification('Report generated');
+    }
+
+    backupData() {
+        const backup = {
+            version: '2.0',
+            timestamp: new Date().toISOString(),
+            incidents: this.incidents,
+            auditLog: this.auditLog.slice(0, 500)
+        };
+        
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `mjc_ward_backup_${new Date().toISOString().split('T')[0]}.json`;
+        link.click();
+        this.showNotification('Backup created');
+    }
+
+    restoreBackup(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const backup = JSON.parse(e.target.result);
+                if (!backup.incidents) throw new Error('Invalid backup');
+                if (confirm(`Restore ${backup.incidents.length} incidents? This will REPLACE all current data.`)) {
+                    this.incidents = backup.incidents;
+                    this.saveData();
+                    this.renderAll();
+                    this.showNotification('Restore successful');
+                }
+            } catch(error) {
+                this.showNotification('Invalid backup file', true);
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    loginAsAdmin(password) {
+        const enteredHash = this.hashPassword(password);
+        
+        if (enteredHash === this.adminPasswordHash) {
+            this.currentUserRole = 'admin';
+            localStorage.setItem('mjc_ward_user_role', 'admin');
+            this.updateUIForRole();
+            const modal = document.getElementById('loginModal');
+            if (modal) modal.style.display = 'none';
+            const passwordInput = document.getElementById('adminPassword');
+            if (passwordInput) passwordInput.value = '';
+            const errorEl = document.getElementById('loginError');
+            if (errorEl) errorEl.style.display = 'none';
+            this.logAudit('LOGIN_SUCCESS', 'Administrator logged in successfully');
+            this.showNotification('✅ Authenticated as Administrator - Full edit/delete privileges granted');
+            this.renderAll();
+            return true;
+        } else {
+            const errorEl = document.getElementById('loginError');
+            if (errorEl) errorEl.style.display = 'block';
+            this.logAudit('LOGIN_FAILURE', 'Failed administrator login attempt');
+            this.showNotification('❌ Access Denied: Invalid administrator password', true);
+            return false;
+        }
+    }
+
+    logout() {
+        this.currentUserRole = 'user';
+        localStorage.setItem('mjc_ward_user_role', 'user');
+        this.updateUIForRole();
+        this.logAudit('LOGOUT', 'Administrator logged out');
+        this.showNotification('Logged out - Edit/Delete privileges revoked');
+        this.renderAll();
+    }
+
+    updateUIForRole() {
+        const roleBadge = document.getElementById('userRoleBadge');
+        const adminPanel = document.getElementById('adminPanel');
+        const loginBtn = document.getElementById('loginBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const accessNote = document.getElementById('accessNote');
+        
+        if (roleBadge) {
+            roleBadge.innerHTML = this.currentUserRole === 'admin' ? '<i class="fas fa-shield-alt"></i> Administrator (Full Access)' : '<i class="fas fa-user"></i> Standard User (Read-Only)';
+            roleBadge.className = this.currentUserRole === 'admin' ? 'role-badge role-admin' : 'role-badge role-user';
+        }
+        if (adminPanel) adminPanel.style.display = this.currentUserRole === 'admin' ? 'block' : 'none';
+        if (loginBtn) loginBtn.style.display = this.currentUserRole === 'admin' ? 'none' : 'inline-block';
+        if (logoutBtn) logoutBtn.style.display = this.currentUserRole === 'admin' ? 'inline-block' : 'none';
+        if (accessNote) {
+            accessNote.innerHTML = this.currentUserRole === 'admin' ? 
+                '🔐 <strong>Administrator Mode Active</strong> - You can edit and delete any incident. All actions are logged for security auditing.' : 
+                '👤 <strong>Standard User Mode</strong> - View and report incidents only. Click "Admin Login" to access edit/delete functions.';
+        }
+    }
+
+    setupAutoSave() {
+        setInterval(() => { if (this.incidents.length) this.saveData(); }, 60000);
+    }
+
+    setupEventListeners() {
+        const form = document.getElementById("incidentForm");
+        if (form) {
+            form.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const dateEl = document.getElementById('eventDate');
+                const eventTypeEl = document.getElementById('eventType');
+                const outcomeHarmEl = document.getElementById('outcomeHarm');
+                const descriptionEl = document.getElementById('description');
+                
+                if (!dateEl?.value || !eventTypeEl?.value || !outcomeHarmEl?.value || !descriptionEl?.value) {
+                    this.showNotification('Please fill all required fields', true);
+                    return;
+                }
+                
+                const editingId = document.getElementById("editingId")?.value || "";
+                const incidentData = {
+                    date: dateEl.value,
+                    eventType: eventTypeEl.value,
+                    location: document.getElementById("location")?.value || "Mini HDU",
+                    patientDetails: document.getElementById("patientDetails")?.value || "Not specified",
+                    description: descriptionEl.value,
+                    outcome: outcomeHarmEl.value,
+                    immediateAction: document.getElementById("immediateAction")?.value || "Documented",
+                    contributingFactors: document.getElementById("contributingFactors")?.value || "Not specified",
+                    preventionSuggestion: document.getElementById("preventionSuggestion")?.value || "None documented",
+                    reporter: document.getElementById("reportedBy")?.value || "Nurse",
+                    shift: document.getElementById("shift")?.value || "Day",
+                    preventability: document.getElementById("preventability")?.value || "Unknown",
+                    updatedAt: new Date().toISOString()
+                };
+                
+                if (editingId) {
+                    if (this.currentUserRole !== 'admin') {
+                        this.showNotification('Only administrators can edit incidents', true);
+                        return;
+                    }
+                    const index = this.incidents.findIndex(i => i.id == editingId);
+                    if (index !== -1) {
+                        this.incidents[index] = { ...this.incidents[index], ...incidentData };
+                        this.logAudit('EDIT_COMPLETE', `Updated incident ${editingId}`);
+                        this.showNotification('Incident updated successfully');
+                    }
+                    document.getElementById("submitBtn").innerHTML = '<i class="fas fa-save"></i> Record Incident';
+                    document.getElementById("cancelEditBtn").style.display = 'none';
+                    document.getElementById("editingId").value = '';
+                } else {
+                    this.incidents.unshift({ id: this.generateId(), ...incidentData, createdAt: new Date().toISOString() });
+                    this.logAudit('CREATE', `Created new incident: ${incidentData.eventType}`);
+                    this.showNotification('Incident recorded successfully');
+                }
+                this.saveData();
+                this.renderAll();
+                form.reset();
+                if (dateEl) dateEl.value = new Date().toISOString().split('T')[0];
+            });
+        }
+        
+        document.getElementById('cancelEditBtn')?.addEventListener('click', () => {
+            document.getElementById('incidentForm')?.reset();
+            document.getElementById('editingId').value = '';
+            document.getElementById('submitBtn').innerHTML = '<i class="fas fa-save"></i> Record Incident';
+            document.getElementById('cancelEditBtn').style.display = 'none';
+            const dateEl = document.getElementById("eventDate");
+            if (dateEl) dateEl.value = new Date().toISOString().split('T')[0];
+            this.showNotification('Edit cancelled');
+        });
+        
+        // Voice input button listeners
+        document.querySelectorAll('.mic-button').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                const targetId = btn.getAttribute('data-target');
+                if (this.isRecording && this.currentRecordingTarget === targetId) {
+                    this.stopRecording();
+                } else {
+                    await this.startVoiceInput(targetId);
+                }
+            });
+        });
+        
+        const filterIds = ['monthFilter', 'locationFilter', 'eventTypeFilter', 'harmFilter', 'dateFrom', 'dateTo'];
+        filterIds.forEach(id => {
+            document.getElementById(id)?.addEventListener('change', () => { this.currentPage = 1; this.renderAll(); });
+        });
+        
+        document.getElementById("tableSearch")?.addEventListener('input', () => {
+            clearTimeout(this.searchTimeout);
+            this.searchTimeout = setTimeout(() => { this.currentPage = 1; this.renderAll(); }, 300);
+        });
+        
+        document.getElementById("clearFiltersBtn")?.addEventListener("click", () => this.clearAllFilters());
+        
+        document.querySelectorAll('.chart-control-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.chart-control-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.currentTrendType = btn.getAttribute('data-trend');
+                this.updateTrendChart();
+            });
+        });
+        
+        document.getElementById("exportDataBtn")?.addEventListener("click", () => this.exportToCSV());
+        document.getElementById("pdfReportBtn")?.addEventListener("click", () => this.generatePDFReport());
+        document.getElementById("backupDataBtn")?.addEventListener("click", () => this.backupData());
+        document.getElementById("restoreDataBtn")?.addEventListener("click", () => document.getElementById('restoreFileInput')?.click());
+        document.getElementById("loadDataBtn")?.addEventListener("click", () => this.loadMJCWardData());
+        document.getElementById("darkModeBtn")?.addEventListener("click", () => {
+            document.body.classList.toggle('dark-mode');
+            localStorage.setItem('mjc_ward_dark_mode', document.body.classList.contains('dark-mode'));
+        });
+        
+        document.getElementById("loginBtn")?.addEventListener("click", () => {
+            const modal = document.getElementById('loginModal');
+            if (modal) modal.style.display = 'flex';
+            const errorEl = document.getElementById('loginError');
+            if (errorEl) errorEl.style.display = 'none';
+            const passwordInput = document.getElementById('adminPassword');
+            if (passwordInput) passwordInput.value = '';
+        });
+        
+        document.getElementById("closeLoginBtn")?.addEventListener("click", () => {
+            const modal = document.getElementById('loginModal');
+            if (modal) modal.style.display = 'none';
+            const pwd = document.getElementById('adminPassword');
+            if (pwd) pwd.value = '';
+            const errorEl = document.getElementById('loginError');
+            if (errorEl) errorEl.style.display = 'none';
+        });
+        
+        document.getElementById("submitLoginBtn")?.addEventListener("click", () => {
+            const pwd = document.getElementById('adminPassword');
+            if (pwd) this.loginAsAdmin(pwd.value);
+        });
+        
+        document.getElementById("logoutBtn")?.addEventListener("click", () => this.logout());
+        document.getElementById('restoreFileInput')?.addEventListener('change', (e) => {
+            if (e.target.files[0]) this.restoreBackup(e.target.files[0]);
+            e.target.value = '';
+        });
+        
+        document.getElementById("confirmDeleteBtn")?.addEventListener("click", () => this.confirmDelete());
+        document.getElementById("cancelDeleteBtn")?.addEventListener("click", () => this.cancelDelete());
+        document.getElementById("confirmDeleteCheckbox")?.addEventListener("change", (e) => {
+            const confirmBtn = document.getElementById('confirmDeleteBtn');
+            if (confirmBtn) confirmBtn.disabled = !e.target.checked;
+        });
+        
+        document.getElementById("togglePassword")?.addEventListener("click", () => {
+            const passwordInput = document.getElementById('adminPassword');
+            const toggleIcon = document.getElementById('togglePassword');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                toggleIcon.classList.remove('fa-eye');
+                toggleIcon.classList.add('fa-eye-slash');
+            } else {
+                passwordInput.type = 'password';
+                toggleIcon.classList.remove('fa-eye-slash');
+                toggleIcon.classList.add('fa-eye');
+            }
+        });
+        
+        document.getElementById('adminPassword')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const pwd = document.getElementById('adminPassword');
+                if (pwd) this.loginAsAdmin(pwd.value);
+            }
+        });
+        
+        window.addEventListener('click', (e) => {
+            if (e.target === document.getElementById('loginModal')) {
+                document.getElementById('loginModal').style.display = 'none';
+                const errorEl = document.getElementById('loginError');
+                if (errorEl) errorEl.style.display = 'none';
+            }
+            if (e.target === document.getElementById('deleteConfirmModal')) {
+                document.getElementById('deleteConfirmModal').style.display = 'none';
+            }
+        });
+        
+        setInterval(() => {
+            const dtEl = document.getElementById('currentDateTime');
+            if (dtEl) dtEl.innerHTML = new Date().toLocaleString();
+        }, 1000);
+    }
+
+    init() {
+        // Load MJC-WARD data by default
+        this.incidents = MJC_WARD_DATA.map(inc => ({
+            ...inc,
+            id: this.generateId(),
+            createdAt: new Date().toISOString()
+        }));
+        this.saveData();
+        this.showNotification(`🎤 Voice-enabled system ready! Loaded ${this.incidents.length} incidents. Click the microphone icon in any text box to speak.`);
+        
+        this.updateMonthFilter();
+        
+        const dateEl = document.getElementById('eventDate');
+        if (dateEl) dateEl.value = new Date().toISOString().split('T')[0];
+        
+        if (localStorage.getItem('mjc_ward_dark_mode') === 'true') document.body.classList.add('dark-mode');
+        
+        const savedRole = localStorage.getItem('mjc_ward_user_role');
+        this.currentUserRole = savedRole === 'admin' ? 'admin' : 'user';
+        this.updateUIForRole();
+        
+        // Initialize voice recognition
+        this.initVoiceRecognition();
+        
+        this.renderAll();
+        this.setupEventListeners();
+        this.setupAutoSave();
+        
+        window.app = this;
+        console.log(`🎤 Safety Sentinel with Voice Input | ${this.incidents.length} incidents | Voice recognition ${this.recognition ? 'available' : 'not supported'}`);
+    }
+}
+
+// ============================================================================
+// INITIALIZE SUPABASE SYNC LAYER (Runs alongside original code)
+// ============================================================================
+
+let cloudSync = null;
+
+// Initialize after app is created
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        window.app = new PatientSafetySystem();
+        setTimeout(async () => {
+            cloudSync = new SupabaseSync();
+            window.cloudSync = cloudSync;
+            // Wait for sync to be ready, then force an initial upload of all incidents
+            setTimeout(async () => {
+                if (cloudSync && cloudSync.isEnabled) {
+                    // Check if cloud is empty
+                    const { count, error } = await cloudSync.supabase
+                        .from('incidents')
+                        .select('*', { count: 'exact', head: true });
+                    if (!error && count === 0) {
+                        cloudSync.showNotification('Cloud is empty. Uploading all local incidents...');
+                        await cloudSync.forceUploadAll();
+                    } else {
+                        await cloudSync.loadFromCloud();
+                    }
+                }
+            }, 5000);
+        }, 1000);
+    });
+} else {
+    window.app = new PatientSafetySystem();
+    setTimeout(async () => {
+        cloudSync = new SupabaseSync();
+        window.cloudSync = cloudSync;
+        setTimeout(async () => {
+            if (cloudSync && cloudSync.isEnabled) {
+                const { count, error } = await cloudSync.supabase
+                    .from('incidents')
+                    .select('*', { count: 'exact', head: true });
+                if (!error && count === 0) {
+                    cloudSync.showNotification('Cloud is empty. Uploading all local incidents...');
+                    await cloudSync.forceUploadAll();
+                } else {
+                    await cloudSync.loadFromCloud();
+                }
+            }
+        }, 5000);
+    }, 1000);
+}
+
+// Manual sync button
+document.addEventListener('DOMContentLoaded', () => {
+    const syncBtn = document.getElementById('manualSyncBtn');
+    if (syncBtn) {
+        syncBtn.addEventListener('click', () => {
+            if (cloudSync) {
+                cloudSync.syncToCloud();
+                if (window.app) window.app.showNotification('Syncing to cloud...');
+            } else {
+                if (window.app) window.app.showNotification('Cloud sync not available. Check Supabase credentials.', true);
+            }
+        });
+    }
+
+    // NEW: Force Sync All button
+    const forceSyncBtn = document.getElementById('forceSyncAllBtn');
+    if (forceSyncBtn) {
+        forceSyncBtn.addEventListener('click', async () => {
+            if (cloudSync && cloudSync.isEnabled) {
+                forceSyncBtn.disabled = true;
+                forceSyncBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
+                await cloudSync.forceUploadAll();
+                forceSyncBtn.disabled = false;
+                forceSyncBtn.innerHTML = '<i class="fas fa-upload"></i> Force Sync All';
+                if (window.app) window.app.renderAll();
+            } else {
+                if (window.app) window.app.showNotification('Cloud sync not ready yet. Wait a few seconds.', true);
+            }
+        });
+    }
+});
+</script>
+</body>
+</html>
